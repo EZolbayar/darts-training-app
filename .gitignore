@@ -1,0 +1,20 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Backend: local SQLite database, secrets
+backend/data/
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Mobile: local env overrides (see mobile/.gitignore for the rest)
+mobile/.env
+mobile/.env.*
+!mobile/.env.example
+
+# OS / editors
+.DS_Store
+Thumbs.db

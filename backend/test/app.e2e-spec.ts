@@ -1,0 +1,171 @@
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PasswordHasher } from '@nestjs/authentication';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+
+const dir = mkdtempSync(join(tmpdir(), 'darts-e2e-'));
+process.env.DATABASE_URL = `file:${join(dir, 'test.db').replaceAll('\\', '/')}`;
+process.env.JWT_SECRET = 'e2e-secret-that-is-at-least-32-bytes-long!!';
+
+const { AppModule } = await import('../src/app.module.js');
+const { configureApp } = await import('../src/app.setup.js');
+
+const oneToTwenty = Array.from({ length: 20 }, (_, i) => i + 1);
+
+function sessionBody(clientId = randomUUID()) {
+  return {
+    clientId,
+    programId: 'basic-v1',
+    startedAt: '2026-12-01T10:00:00.000Z',
+    finishedAt: '2026-12-01T11:15:00.000Z',
+    reflection: 'Давхар дээр анхаарах',
+    results: [
+      { kind: 'routine', exerciseId: 'wrist-stretch', durationSec: 120, details: { completed: true } },
+      {
+        kind: 'bull_rounds',
+        exerciseId: 'bull-90',
+        durationSec: 1200,
+        details: { rounds: Array.from({ length: 30 }, () => ['inner', 'outer', 'miss']) },
+      },
+      {
+        kind: 'target_sequence',
+        exerciseId: 'around-the-clock',
+        details: { throws: [{ target: 1, hit: false }, ...oneToTwenty.map((target) => ({ target, hit: true }))] },
+      },
+      { kind: 'reflection', exerciseId: 'reflection', details: { note: 'ok', focusExerciseId: 'doubles-around' } },
+    ],
+  };
+}
+
+describe('Darts training API (e2e)', () => {
+  let app: NestExpressApplication;
+  let token: string;
+
+  beforeAll(async () => {
+    const moduleFixture = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PasswordHasher)
+      .useValue(new PasswordHasher({ logN: 10 }))
+      .compile();
+    app = configureApp(moduleFixture.createNestApplication<NestExpressApplication>());
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch {
+      // Windows can hold the SQLite file a little longer; it's in the OS temp folder.
+    }
+  });
+
+  it('serves the program without signing in', async () => {
+    const res = await request(app.getHttpServer()).get('/programs/current').expect(200);
+    expect(res.body.id).toBe('basic-v1');
+    expect(res.body.stages).toHaveLength(3);
+  });
+
+  it('registers, rejects a duplicate email, and signs in', async () => {
+    const credentials = { email: 'Player@Example.com', password: 'bullseye-50' };
+    const registered = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({ ...credentials, name: 'Player' })
+      .expect(201);
+    expect(registered.body.user).toMatchObject({ email: 'player@example.com', name: 'Player' });
+    expect(registered.body.user.passwordHash).toBeUndefined();
+
+    await request(app.getHttpServer()).post('/auth/register').send(credentials).expect(409);
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ ...credentials, password: 'wrong-password' })
+      .expect(401);
+
+    const login = await request(app.getHttpServer()).post('/auth/login').send(credentials).expect(200);
+    token = login.body.accessToken;
+    const me = await request(app.getHttpServer()).get('/auth/me').auth(token, { type: 'bearer' }).expect(200);
+    expect(me.body.email).toBe('player@example.com');
+  });
+
+  it('requires a token for sessions', async () => {
+    await request(app.getHttpServer()).get('/sessions').expect(401);
+  });
+
+  it('scores a session on the server and is idempotent per clientId', async () => {
+    const body = sessionBody();
+    const created = await request(app.getHttpServer())
+      .post('/sessions')
+      .auth(token, { type: 'bearer' })
+      .send(body)
+      .expect(201);
+    const bull = created.body.results.find((r: { exerciseId: string }) => r.exerciseId === 'bull-90');
+    expect(bull).toMatchObject({ dartsThrown: 90, hits: 60, misses: 30, completed: true, goalMet: true });
+    const clock = created.body.results.find((r: { exerciseId: string }) => r.exerciseId === 'around-the-clock');
+    expect(clock).toMatchObject({ dartsThrown: 21, hits: 20, misses: 1, completed: true, goalMet: true });
+    expect(created.body.userId).toBeUndefined();
+
+    const again = await request(app.getHttpServer())
+      .post('/sessions')
+      .auth(token, { type: 'bearer' })
+      .send(body)
+      .expect(200);
+    expect(again.body.id).toBe(created.body.id);
+
+    const list = await request(app.getHttpServer()).get('/sessions').auth(token, { type: 'bearer' }).expect(200);
+    expect(list.body.items).toHaveLength(1);
+    expect(list.body.items[0].results).toHaveLength(4);
+
+    const stats = await request(app.getHttpServer()).get('/stats').auth(token, { type: 'bearer' }).expect(200);
+    expect(stats.body.totalSessions).toBe(1);
+    expect(stats.body.totalDarts).toBe(111);
+
+    await request(app.getHttpServer())
+      .delete(`/sessions/${created.body.id}`)
+      .auth(token, { type: 'bearer' })
+      .expect(204);
+    await request(app.getHttpServer())
+      .get(`/sessions/${created.body.id}`)
+      .auth(token, { type: 'bearer' })
+      .expect(404);
+  });
+
+  it('pages sessions newest first', async () => {
+    for (const day of ['02', '03', '04']) {
+      await request(app.getHttpServer())
+        .post('/sessions')
+        .auth(token, { type: 'bearer' })
+        .send({ ...sessionBody(), startedAt: `2026-12-${day}T10:00:00.000Z`, finishedAt: undefined })
+        .expect(201);
+    }
+    const first = await request(app.getHttpServer())
+      .get('/sessions?limit=2')
+      .auth(token, { type: 'bearer' })
+      .expect(200);
+    expect(first.body.items.map((s: { startedAt: string }) => s.startedAt.slice(8, 10))).toEqual(['04', '03']);
+    const second = await request(app.getHttpServer())
+      .get(`/sessions?limit=2&cursor=${first.body.nextCursor}`)
+      .auth(token, { type: 'bearer' })
+      .expect(200);
+    expect(second.body.items.map((s: { startedAt: string }) => s.startedAt.slice(8, 10))).toEqual(['02']);
+    expect(second.body.nextCursor).toBeNull();
+  });
+
+  it('rejects throws out of order and unknown exercises', async () => {
+    const outOfOrder = {
+      ...sessionBody(),
+      results: [
+        { kind: 'target_sequence', exerciseId: 'around-the-clock', details: { throws: [{ target: 5, hit: true }] } },
+      ],
+    };
+    await request(app.getHttpServer()).post('/sessions').auth(token, { type: 'bearer' }).send(outOfOrder).expect(400);
+
+    const unknown = {
+      ...sessionBody(),
+      results: [{ kind: 'routine', exerciseId: 'no-such-exercise', details: { completed: true } }],
+    };
+    await request(app.getHttpServer()).post('/sessions').auth(token, { type: 'bearer' }).send(unknown).expect(400);
+  });
+});
