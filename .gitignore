@@ -4,11 +4,7 @@ dist/
 coverage/
 *.tsbuildinfo
 
-# Backend: local SQLite database, secrets
-backend/data/
-backend/.env
-backend/.env.*
-!backend/.env.example
+# Backend-specific rules (database, secrets): see backend/.gitignore
 
 # Mobile: local env overrides (see mobile/.gitignore for the rest)
 mobile/.env
