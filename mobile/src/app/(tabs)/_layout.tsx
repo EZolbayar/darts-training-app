@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 
 import { Colors } from '@/constants/theme';
 
+/** iOS and Android. The web build uses _layout.web.tsx; keep the tabs in step. */
 export default function TabsLayout() {
   return (
     <NativeTabs
