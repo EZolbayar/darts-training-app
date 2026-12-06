@@ -1,7 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { findExercise, PROGRAMS } from '../program/program.data.js';
 import type { Exercise } from '../program/program.types.js';
-import { ScoringError, scoreBullRounds, scoreTargetSequence, type ResultSummary } from './scoring.js';
+import {
+  ScoringError,
+  scoreBullRounds,
+  scoreTargetSequence,
+  scoreVisitSequence,
+  type ResultSummary,
+} from './scoring.js';
 import type { CreateSession, ExerciseResultInput, ListSessionsQuery } from './sessions.schemas.js';
 import { decodeCursor, SessionsRepository, type NewResult, type SessionWithResults } from './sessions.repository.js';
 
@@ -79,6 +85,9 @@ function summarize(exercise: Exercise, input: ExerciseResultInput): ResultSummar
   }
   if (input.kind === 'target_sequence' && exercise.kind === 'target_sequence') {
     return scoreTargetSequence(input.details, exercise.config);
+  }
+  if (input.kind === 'visit_sequence' && exercise.kind === 'visit_sequence') {
+    return scoreVisitSequence(input.details, exercise.config);
   }
   const completed = input.kind === 'routine' ? input.details.completed : true;
   return { dartsThrown: 0, hits: 0, misses: 0, completed, goalMet: completed };

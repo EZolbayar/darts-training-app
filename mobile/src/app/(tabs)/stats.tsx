@@ -4,8 +4,8 @@ import { BarChart } from '@/components/bar-chart';
 import { Card, Row, Screen, SectionTitle, StatTile, Text } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { formatDuration, formatPercent, formatShortDate } from '@/lib/format';
-import { computeStreak, exerciseTrend, totalTrainingSec, type ExerciseTrend } from '@/lib/stats';
-import type { BullRoundsExercise, TargetSequenceExercise } from '@/lib/types';
+import { computeStreak, exerciseTrend, totalTrainingSec, visitTrend, type ExerciseTrend } from '@/lib/stats';
+import type { BullRoundsExercise, LocalSession, TargetSequenceExercise, VisitSequenceExercise } from '@/lib/types';
 import { allExercises, useProgram } from '@/state/program';
 import { useSessions } from '@/state/sessions';
 
@@ -33,10 +33,15 @@ export default function StatsScreen() {
 
       {exercises.map((exercise) => {
         if (exercise.kind === 'bull_rounds') {
-          return <BullStats key={exercise.id} exercise={exercise} trend={exerciseTrend(sessions, exercise.id)} />;
+          return <BullStats key={exercise.id} exercise={exercise} trend={exerciseTrend(sessions, exercise.id, exercise.kind)} />;
         }
         if (exercise.kind === 'target_sequence') {
-          return <SequenceStats key={exercise.id} exercise={exercise} trend={exerciseTrend(sessions, exercise.id)} />;
+          return (
+            <SequenceStats key={exercise.id} exercise={exercise} trend={exerciseTrend(sessions, exercise.id, exercise.kind)} />
+          );
+        }
+        if (exercise.kind === 'visit_sequence') {
+          return <VisitStats key={exercise.id} exercise={exercise} sessions={sessions} />;
         }
         return null;
       })}
@@ -94,6 +99,37 @@ function SequenceStats({ exercise, trend }: { exercise: TargetSequenceExercise; 
             label: formatShortDate(p.date),
             detail: `${formatShortDate(p.date)} · ${p.misses} алдсан, ${p.dartsThrown} сум${p.completed ? '' : ' (дуусаагүй)'}`,
             goalMet: p.goalMet,
+          }))}
+        />
+      </Card>
+    </View>
+  );
+}
+
+function VisitStats({ exercise, sessions }: { exercise: VisitSequenceExercise; sessions: LocalSession[] }) {
+  const trend = exerciseTrend(sessions, exercise.id, exercise.kind);
+  const points = visitTrend(sessions, exercise);
+  const total = exercise.config.targets.length;
+  const best = points.length ? Math.max(...points.map((p) => p.bestIndex)) : null;
+  return (
+    <View style={styles.section}>
+      <SectionTitle title={exercise.title} />
+      <Card>
+        <Row gap={Spacing.sm}>
+          <Mini label="Дуусгасан" value={`${trend.completedCount}/${trend.attempts}`} />
+          <Mini label="Шилдэг явц" value={best == null ? '—' : `${best}/${total}`} />
+          <Mini label="Дундаж хувь" value={formatPercent(trend.totalDarts ? trend.totalHits / trend.totalDarts : null)} />
+        </Row>
+        <Text variant="caption">Давсан сектор (бэлтгэл бүрээр), {total} бол дууссан</Text>
+        <BarChart
+          goal={total}
+          max={total}
+          bars={points.map((p) => ({
+            key: p.sessionId,
+            value: p.bestIndex,
+            label: formatShortDate(p.date),
+            detail: `${formatShortDate(p.date)} · ${p.bestIndex}/${total} сектор, ${p.restarts} удаа дахин эхэлсэн`,
+            goalMet: p.completed,
           }))}
         />
       </Card>

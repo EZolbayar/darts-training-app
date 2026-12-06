@@ -1,6 +1,6 @@
 /** Mirrors backend/src/program/program.types.ts and the sessions API. */
 
-export type ExerciseKind = 'routine' | 'bull_rounds' | 'target_sequence' | 'reflection';
+export type ExerciseKind = 'routine' | 'bull_rounds' | 'target_sequence' | 'visit_sequence' | 'reflection';
 
 interface ExerciseBase {
   id: string;
@@ -25,11 +25,27 @@ export interface TargetSequenceExercise extends ExerciseBase {
   config: { targets: number[]; ring: 'any' | 'double' | 'treble'; maxMisses?: number };
 }
 
+/** Visits of darts at targets in order; a clean visit moves on, the miss limit restarts the run. */
+export interface VisitSequenceExercise extends ExerciseBase {
+  kind: 'visit_sequence';
+  config: {
+    targets: number[];
+    ring: 'any' | 'double' | 'treble';
+    dartsPerVisit: number;
+    missLimit: { default: number; min: number; max: number };
+  };
+}
+
 export interface ReflectionExercise extends ExerciseBase {
   kind: 'reflection';
 }
 
-export type Exercise = RoutineExercise | BullRoundsExercise | TargetSequenceExercise | ReflectionExercise;
+export type Exercise =
+  | RoutineExercise
+  | BullRoundsExercise
+  | TargetSequenceExercise
+  | VisitSequenceExercise
+  | ReflectionExercise;
 
 export interface Stage {
   id: string;
@@ -60,6 +76,12 @@ export type ResultInput =
   | { kind: 'routine'; exerciseId: string; durationSec?: number; details: { completed: boolean } }
   | { kind: 'bull_rounds'; exerciseId: string; durationSec?: number; details: { rounds: BullDart[][] } }
   | { kind: 'target_sequence'; exerciseId: string; durationSec?: number; details: { throws: SequenceThrow[] } }
+  | {
+      kind: 'visit_sequence';
+      exerciseId: string;
+      durationSec?: number;
+      details: { missLimit: number; throws: SequenceThrow[] };
+    }
   | {
       kind: 'reflection';
       exerciseId: string;

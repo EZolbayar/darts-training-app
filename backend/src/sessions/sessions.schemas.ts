@@ -3,6 +3,7 @@ import { z } from 'zod';
 const isoDate = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
 const exerciseId = z.string().trim().min(1).max(64);
 const durationSec = z.int().min(0).max(6 * 3600).optional();
+const throws = z.array(z.object({ target: z.int().min(1).max(25), hit: z.boolean() })).max(5000);
 
 const resultSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -23,9 +24,13 @@ const resultSchema = z.discriminatedUnion('kind', [
     kind: z.literal('target_sequence'),
     exerciseId,
     durationSec,
-    details: z.object({
-      throws: z.array(z.object({ target: z.int().min(1).max(25), hit: z.boolean() })).max(5000),
-    }),
+    details: z.object({ throws }),
+  }),
+  z.object({
+    kind: z.literal('visit_sequence'),
+    exerciseId,
+    durationSec,
+    details: z.object({ missLimit: z.int().min(1).max(100), throws }),
   }),
   z.object({
     kind: z.literal('reflection'),

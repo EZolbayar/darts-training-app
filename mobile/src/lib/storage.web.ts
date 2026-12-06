@@ -4,6 +4,7 @@ export const Keys = {
   activeTraining: 'activeTraining.v1',
   program: 'program.v1',
   lastSyncAt: 'lastSyncAt.v1',
+  missLimits: 'missLimits.v1',
 } as const;
 
 export function readJson<T>(key: string): T | null {

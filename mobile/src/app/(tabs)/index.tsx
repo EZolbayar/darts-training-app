@@ -17,6 +17,7 @@ const KIND_ICON: Record<Exercise['kind'], IconName> = {
   routine: 'stretch',
   bull_rounds: 'target',
   target_sequence: 'target',
+  visit_sequence: 'target',
   reflection: 'mind',
 };
 

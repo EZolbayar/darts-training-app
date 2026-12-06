@@ -5,7 +5,7 @@ import { api } from '@/lib/api';
 import { Keys, readJson, writeJson } from '@/lib/storage';
 import type { Exercise, Stage, TrainingProgram } from '@/lib/types';
 
-const KNOWN_KINDS = new Set(['routine', 'bull_rounds', 'target_sequence', 'reflection']);
+const KNOWN_KINDS = new Set(['routine', 'bull_rounds', 'target_sequence', 'visit_sequence', 'reflection']);
 
 function isUsable(program: TrainingProgram | null | undefined): program is TrainingProgram {
   return (

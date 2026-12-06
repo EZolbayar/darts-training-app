@@ -18,6 +18,8 @@ const ICONS = {
   checkCircle: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' },
   cancel: { ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' },
   undo: { ios: 'arrow.uturn.backward', android: 'undo', web: 'undo' },
+  minus: { ios: 'minus', android: 'remove', web: 'remove' },
+  plus: { ios: 'plus', android: 'add', web: 'add' },
   play: { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' },
   pause: { ios: 'pause.fill', android: 'pause', web: 'pause' },
   replay: { ios: 'arrow.counterclockwise', android: 'replay', web: 'replay' },

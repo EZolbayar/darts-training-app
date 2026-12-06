@@ -1,4 +1,4 @@
-export type ExerciseKind = 'routine' | 'bull_rounds' | 'target_sequence' | 'reflection';
+export type ExerciseKind = 'routine' | 'bull_rounds' | 'target_sequence' | 'visit_sequence' | 'reflection';
 
 interface ExerciseBase {
   id: string;
@@ -40,12 +40,33 @@ export interface TargetSequenceExercise extends ExerciseBase {
   };
 }
 
+/**
+ * Targets in order, a visit of darts at a time: a visit with every dart a hit moves on to the
+ * next target, any other visit repeats it. Every miss counts towards a miss limit the player
+ * picks; reaching it starts over from the first target.
+ */
+export interface VisitSequenceExercise extends ExerciseBase {
+  kind: 'visit_sequence';
+  config: {
+    targets: number[];
+    ring: 'any' | 'double' | 'treble';
+    dartsPerVisit: number;
+    /** The player picks the limit before the first dart, within these bounds. */
+    missLimit: { default: number; min: number; max: number };
+  };
+}
+
 /** End-of-session review: what went worst today, notes for next time. */
 export interface ReflectionExercise extends ExerciseBase {
   kind: 'reflection';
 }
 
-export type Exercise = RoutineExercise | BullRoundsExercise | TargetSequenceExercise | ReflectionExercise;
+export type Exercise =
+  | RoutineExercise
+  | BullRoundsExercise
+  | TargetSequenceExercise
+  | VisitSequenceExercise
+  | ReflectionExercise;
 
 export interface Stage {
   id: string;

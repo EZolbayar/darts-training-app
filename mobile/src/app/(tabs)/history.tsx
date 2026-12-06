@@ -6,7 +6,8 @@ import { Icon } from '@/components/icon';
 import { Row, Text } from '@/components/ui';
 import { Colors, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { formatDateTime, formatDuration } from '@/lib/format';
-import type { SessionResult } from '@/lib/types';
+import { replayVisits } from '@/lib/scoring';
+import type { Exercise, SessionResult } from '@/lib/types';
 import { useAuth } from '@/state/auth';
 import { findExercise, useProgram } from '@/state/program';
 import { useSessions, type StoredSession } from '@/state/sessions';
@@ -16,6 +17,15 @@ function headline(result: SessionResult | undefined, kind: 'hits' | 'misses' | '
   if (kind === 'hits') return `${result.hits}/${result.dartsThrown}`;
   if (kind === 'misses') return `${result.misses} алдсан`;
   return `${result.dartsThrown} сум`;
+}
+
+/** Sectors cleared in the best run; results saved under the older rules show their misses. */
+function sectorHeadline(result: SessionResult | undefined, exercise: Exercise | undefined) {
+  if (result?.kind === 'visit_sequence' && exercise?.kind === 'visit_sequence' && result.dartsThrown > 0) {
+    const { bestIndex } = replayVisits(result.details.throws, exercise.config, result.details.missLimit);
+    return `${bestIndex}/${exercise.config.targets.length}`;
+  }
+  return headline(result, 'misses');
 }
 
 export default function HistoryScreen() {
@@ -83,7 +93,10 @@ function SessionRow({ session }: { session: StoredSession }) {
       {scored.length ? (
         <Row gap={Spacing.sm} style={styles.metrics}>
           <Metric label="Bull" value={headline(get('bull-90'), 'hits')} />
-          <Metric label="Сектор" value={headline(get('around-the-clock'), 'misses')} />
+          <Metric
+            label="Сектор"
+            value={sectorHeadline(get('around-the-clock'), findExercise(program, 'around-the-clock'))}
+          />
           <Metric label="Double" value={headline(get('doubles-around'), 'darts')} />
         </Row>
       ) : null}

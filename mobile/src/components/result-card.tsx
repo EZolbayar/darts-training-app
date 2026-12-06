@@ -4,8 +4,8 @@ import { Icon } from '@/components/icon';
 import { Card, Pill, Row, Text } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { formatClock, formatPercent } from '@/lib/format';
-import { hitRate, replaySequence, targetLabel } from '@/lib/scoring';
-import type { Exercise, SessionResult } from '@/lib/types';
+import { hitRate, replaySequence, replayVisits, targetLabel } from '@/lib/scoring';
+import type { Exercise, SequenceThrow, SessionResult, VisitSequenceExercise } from '@/lib/types';
 
 /** One exercise of a finished session, laid out like the paper training sheet. */
 export function ResultCard({
@@ -97,6 +97,10 @@ export function ResultCard({
       {result.kind === 'target_sequence' && exercise?.kind === 'target_sequence' ? (
         <SequenceGrid throws={result.details.throws} exercise={exercise} />
       ) : null}
+
+      {result.kind === 'visit_sequence' && exercise?.kind === 'visit_sequence' ? (
+        <VisitSummary missLimit={result.details.missLimit} throws={result.details.throws} exercise={exercise} />
+      ) : null}
     </Card>
   );
 }
@@ -105,19 +109,58 @@ function SequenceGrid({
   throws,
   exercise,
 }: {
-  throws: { target: number; hit: boolean }[];
+  throws: SequenceThrow[];
   exercise: Extract<Exercise, { kind: 'target_sequence' }>;
 }) {
   const progress = replaySequence(throws, exercise.config);
+  const { targets, ring } = exercise.config;
+  return <TargetGrid targets={targets} ring={ring} cleared={progress.index} missesByTarget={progress.missesByTarget} />;
+}
+
+function VisitSummary({
+  missLimit,
+  throws,
+  exercise,
+}: {
+  missLimit: number;
+  throws: SequenceThrow[];
+  exercise: VisitSequenceExercise;
+}) {
+  const progress = replayVisits(throws, exercise.config, missLimit);
+  const { targets, ring } = exercise.config;
+  return (
+    <>
+      <Row gap={Spacing.lg}>
+        <Metric label="Шилдэг явц" value={`${progress.bestIndex}/${targets.length}`} />
+        <Metric label="Дахин эхэлсэн" value={String(progress.restarts)} />
+        <Metric label="Алдах лимит" value={String(missLimit)} />
+      </Row>
+      <TargetGrid targets={targets} ring={ring} cleared={progress.bestIndex} missesByTarget={progress.missesByTarget} />
+    </>
+  );
+}
+
+/** The targets in order: the first `cleared` in green, misses per target underneath. */
+function TargetGrid({
+  targets,
+  ring,
+  cleared,
+  missesByTarget,
+}: {
+  targets: number[];
+  ring: VisitSequenceExercise['config']['ring'];
+  cleared: number;
+  missesByTarget: Record<number, number>;
+}) {
   return (
     <View style={styles.grid}>
-      {exercise.config.targets.map((t, i) => {
-        const done = i < progress.index;
-        const misses = progress.missesByTarget[t] ?? 0;
+      {targets.map((t, i) => {
+        const done = i < cleared;
+        const misses = missesByTarget[t] ?? 0;
         return (
           <View key={`${t}-${i}`} style={[styles.cell, styles.targetCell, done && styles.cellDone]}>
             <Text variant="label" color={done ? Colors.hit : Colors.textFaint}>
-              {targetLabel(t, exercise.config.ring)}
+              {targetLabel(t, ring)}
             </Text>
             <Text variant="caption" color={misses ? Colors.miss : Colors.textFaint}>
               {misses ? `−${misses}` : ' '}

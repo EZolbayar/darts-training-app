@@ -1,5 +1,6 @@
 import { dayKey } from '@/lib/format';
-import type { LocalSession, SessionResult } from '@/lib/types';
+import { replayVisits } from '@/lib/scoring';
+import type { ExerciseKind, LocalSession, SessionResult, VisitSequenceExercise } from '@/lib/types';
 
 /** Consecutive days with a session, ending today (or yesterday: today's can still happen). */
 export function computeStreak(sessions: Pick<LocalSession, 'startedAt'>[], now = new Date()): number {
@@ -40,12 +41,20 @@ export interface ExerciseTrend {
   recent: TrendPoint[];
 }
 
-/** Sessions newest first, as the app keeps them. */
-export function exerciseTrend(sessions: LocalSession[], exerciseId: string, limit = 12): ExerciseTrend {
+/**
+ * Sessions newest first, as the app keeps them. Results of another kind (saved before the
+ * exercise's rules changed) are left out.
+ */
+export function exerciseTrend(
+  sessions: LocalSession[],
+  exerciseId: string,
+  kind: ExerciseKind,
+  limit = 12,
+): ExerciseTrend {
   const points: (TrendPoint & { result: SessionResult })[] = [];
   for (const session of sessions) {
     const result = session.results.find((r) => r.exerciseId === exerciseId);
-    if (!result || result.dartsThrown === 0) continue;
+    if (!result || result.kind !== kind || result.dartsThrown === 0) continue;
     points.push({
       sessionId: session.clientId,
       date: session.startedAt,
@@ -74,6 +83,34 @@ export function exerciseTrend(sessions: LocalSession[], exerciseId: string, limi
       .reverse()
       .map(({ result: _result, ...p }) => p),
   };
+}
+
+export interface VisitPoint {
+  sessionId: string;
+  date: string;
+  /** Most sectors cleared in one run. */
+  bestIndex: number;
+  restarts: number;
+  completed: boolean;
+}
+
+/** Progress per session for a visit-sequence exercise, oldest first, at most `limit`. */
+export function visitTrend(sessions: LocalSession[], exercise: VisitSequenceExercise, limit = 12): VisitPoint[] {
+  const points: VisitPoint[] = [];
+  for (const session of sessions) {
+    const result = session.results.find((r) => r.exerciseId === exercise.id);
+    if (result?.kind !== 'visit_sequence' || result.dartsThrown === 0) continue;
+    const progress = replayVisits(result.details.throws, exercise.config, result.details.missLimit);
+    points.push({
+      sessionId: session.clientId,
+      date: session.startedAt,
+      bestIndex: progress.bestIndex,
+      restarts: progress.restarts,
+      completed: progress.completed,
+    });
+    if (points.length === limit) break;
+  }
+  return points.reverse();
 }
 
 export function totalTrainingSec(sessions: LocalSession[]): number {

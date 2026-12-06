@@ -32,9 +32,18 @@ function sessionBody(clientId = randomUUID()) {
         details: { rounds: Array.from({ length: 30 }, () => ['inner', 'outer', 'miss']) },
       },
       {
-        kind: 'target_sequence',
+        kind: 'visit_sequence',
         exerciseId: 'around-the-clock',
-        details: { throws: [{ target: 1, hit: false }, ...oneToTwenty.map((target) => ({ target, hit: true }))] },
+        details: {
+          missLimit: 5,
+          // A visit at sector 1 with a miss, then three hits on every sector.
+          throws: [
+            { target: 1, hit: false },
+            { target: 1, hit: true },
+            { target: 1, hit: true },
+            ...oneToTwenty.flatMap((target) => Array.from({ length: 3 }, () => ({ target, hit: true }))),
+          ],
+        },
       },
       { kind: 'reflection', exerciseId: 'reflection', details: { note: 'ok', focusExerciseId: 'doubles-around' } },
     ],
@@ -104,7 +113,7 @@ describe('Darts training API (e2e)', () => {
     const bull = created.body.results.find((r: { exerciseId: string }) => r.exerciseId === 'bull-90');
     expect(bull).toMatchObject({ dartsThrown: 90, hits: 60, misses: 30, completed: true, goalMet: true });
     const clock = created.body.results.find((r: { exerciseId: string }) => r.exerciseId === 'around-the-clock');
-    expect(clock).toMatchObject({ dartsThrown: 21, hits: 20, misses: 1, completed: true, goalMet: true });
+    expect(clock).toMatchObject({ dartsThrown: 63, hits: 62, misses: 1, completed: true, goalMet: true });
     expect(created.body.userId).toBeUndefined();
 
     const again = await request(app.getHttpServer())
@@ -120,7 +129,7 @@ describe('Darts training API (e2e)', () => {
 
     const stats = await request(app.getHttpServer()).get('/stats').auth(token, { type: 'bearer' }).expect(200);
     expect(stats.body.totalSessions).toBe(1);
-    expect(stats.body.totalDarts).toBe(111);
+    expect(stats.body.totalDarts).toBe(153);
 
     await request(app.getHttpServer())
       .delete(`/sessions/${created.body.id}`)
@@ -157,10 +166,22 @@ describe('Darts training API (e2e)', () => {
     const outOfOrder = {
       ...sessionBody(),
       results: [
-        { kind: 'target_sequence', exerciseId: 'around-the-clock', details: { throws: [{ target: 5, hit: true }] } },
+        {
+          kind: 'visit_sequence',
+          exerciseId: 'around-the-clock',
+          details: { missLimit: 5, throws: [{ target: 5, hit: true }] },
+        },
       ],
     };
     await request(app.getHttpServer()).post('/sessions').auth(token, { type: 'bearer' }).send(outOfOrder).expect(400);
+
+    const wrongKind = {
+      ...sessionBody(),
+      results: [
+        { kind: 'target_sequence', exerciseId: 'around-the-clock', details: { throws: [{ target: 1, hit: true }] } },
+      ],
+    };
+    await request(app.getHttpServer()).post('/sessions').auth(token, { type: 'bearer' }).send(wrongKind).expect(400);
 
     const unknown = {
       ...sessionBody(),

@@ -9,7 +9,8 @@ const oneToTwenty = Array.from({ length: 20 }, (_, i) => i + 1);
  */
 export const BASIC_PROGRAM: TrainingProgram = {
   id: 'basic-v1',
-  version: 1,
+  // 2: around the clock became visits of three darts with a miss limit that restarts the run.
+  version: 2,
   title: 'Үндсэн бэлтгэл',
   description: 'Бие халаалт, нарийвчлалын дасгалууд, дүгнэлт: нийт 75 минутын бэлтгэл.',
   totalMinutes: 75,
@@ -80,13 +81,13 @@ export const BASIC_PROGRAM: TrainingProgram = {
         },
         {
           id: 'around-the-clock',
-          kind: 'target_sequence',
+          kind: 'visit_sequence',
           title: 'Сектор тойрох дасгал',
           durationSec: 900,
           description:
-            '1-ээс 20 хүртэлх секторуудыг дарааллаар нь онох. Сектор бүрийн аль ч хэсэг (гадна/дотор, давхар, гурвалсан) тооцогдоно.',
-          goal: 'Нийтдээ 5-аас илүү удаа алдахгүйгээр 20 хүртэл гүйцээх.',
-          config: { targets: oneToTwenty, ring: 'any', maxMisses: 5 },
+            '1-ээс 20 хүртэлх секторуудыг дарааллаар нь онох. Сектор бүр рүү 3 сум шидэж, сум бүрийг оносон эсвэл алдсан гэж тэмдэглэнэ. Сектор бүрийн аль ч хэсэг (гадна/дотор, давхар, гурвалсан) тооцогдоно. 3 сум бүгд оновол дараагийн сектор руу шилжинэ, алдвал тэр секторыг дахин шиднэ. Алдаа тохируулсан лимитэд хүрвэл 1-ээс дахин эхэлнэ.',
+          goal: 'Сектор бүрийг 3 сумаар 3 онож, 1-ээс 20 хүртэл гүйцээх.',
+          config: { targets: oneToTwenty, ring: 'any', dartsPerVisit: 3, missLimit: { default: 5, min: 1, max: 20 } },
         },
         {
           id: 'doubles-around',

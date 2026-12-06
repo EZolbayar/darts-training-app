@@ -8,6 +8,7 @@ import { BullRoundsScorer } from '@/components/exercises/bull-rounds-scorer';
 import { ReflectionStep, type TitledResult } from '@/components/exercises/reflection-step';
 import { RoutineStep } from '@/components/exercises/routine-step';
 import { TargetSequenceScorer } from '@/components/exercises/target-sequence-scorer';
+import { VisitSequenceScorer } from '@/components/exercises/visit-sequence-scorer';
 import { Icon } from '@/components/icon';
 import { Button, Card, ProgressBar, Row, Text } from '@/components/ui';
 import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -20,11 +21,12 @@ import {
   clearActiveTraining,
   loadActiveTraining,
   newTraining,
+  preferredMissLimit,
   saveActiveTraining,
   type ActiveTraining,
 } from '@/state/training';
 
-const SCORED = new Set<Exercise['kind']>(['bull_rounds', 'target_sequence']);
+const SCORED = new Set<Exercise['kind']>(['bull_rounds', 'target_sequence', 'visit_sequence']);
 
 // Read the clock outside render: these only run from event handlers.
 const nowMs = () => Date.now();
@@ -206,6 +208,14 @@ export default function TrainScreen() {
               onChange={(throws) =>
                 setResult({ kind: 'target_sequence', exerciseId: exercise.id, details: { throws } })
               }
+            />
+          ) : null}
+          {exercise?.kind === 'visit_sequence' ? (
+            <VisitSequenceScorer
+              exercise={exercise}
+              missLimit={result?.kind === 'visit_sequence' ? result.details.missLimit : preferredMissLimit(exercise)}
+              throws={result?.kind === 'visit_sequence' ? result.details.throws : []}
+              onChange={(details) => setResult({ kind: 'visit_sequence', exerciseId: exercise.id, details })}
             />
           ) : null}
           {exercise?.kind === 'reflection' ? (
