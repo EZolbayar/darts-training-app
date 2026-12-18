@@ -1,53 +1,70 @@
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
-import { BASIC_PROGRAM } from '@/data/program';
+import { BUNDLED_PROGRAMS } from '@/data/program';
 import { api } from '@/lib/api';
 import { Keys, readJson, writeJson } from '@/lib/storage';
 import type { Exercise, Stage, TrainingProgram } from '@/lib/types';
 
-const KNOWN_KINDS = new Set(['routine', 'bull_rounds', 'target_sequence', 'visit_sequence', 'reflection']);
+const KNOWN_KINDS = new Set<Exercise['kind']>([
+  'routine',
+  'bull_rounds',
+  'target_sequence',
+  'visit_sequence',
+  'checkout',
+  'reflection',
+]);
 
-function isUsable(program: TrainingProgram | null | undefined): program is TrainingProgram {
+/** A program from the cache or the server that can replace `current`: same id, not older, every exercise known. */
+function canReplace(program: TrainingProgram | null | undefined, current: TrainingProgram): program is TrainingProgram {
   return (
     !!program &&
-    program.id === BASIC_PROGRAM.id &&
+    program.id === current.id &&
+    program.version >= current.version &&
     Array.isArray(program.stages) &&
     program.stages.every((s) => Array.isArray(s.exercises) && s.exercises.every((e) => KNOWN_KINDS.has(e.kind)))
   );
 }
 
-function initialProgram(): TrainingProgram {
-  const cached = readJson<TrainingProgram>(Keys.program);
-  return isUsable(cached) && cached.version >= BASIC_PROGRAM.version ? cached : BASIC_PROGRAM;
+function initialPrograms(): TrainingProgram[] {
+  const cached = readJson<Record<string, TrainingProgram>>(Keys.programs) ?? {};
+  return BUNDLED_PROGRAMS.map((bundled) => (canReplace(cached[bundled.id], bundled) ? cached[bundled.id] : bundled));
 }
 
-const ProgramContext = createContext<TrainingProgram>(BASIC_PROGRAM);
+const ProgramsContext = createContext<TrainingProgram[]>(BUNDLED_PROGRAMS);
 
-/** The bundled program, replaced by the server's when it is newer. */
-export function ProgramProvider({ children }: { children: ReactNode }) {
-  const [program, setProgram] = useState(initialProgram);
+/** The bundled programs, each replaced by the server's copy when that is newer. */
+export function ProgramsProvider({ children }: { children: ReactNode }) {
+  const [programs, setPrograms] = useState(initialPrograms);
 
   useEffect(() => {
     api
-      .currentProgram()
+      .programs()
       .then((remote) => {
-        if (isUsable(remote) && remote.version >= program.version) {
-          writeJson(Keys.program, remote);
-          setProgram(remote);
-        }
+        if (!Array.isArray(remote)) return;
+        const next = programs.map((current) => {
+          const update = remote.find((p) => p?.id === current.id);
+          return canReplace(update, current) ? update : current;
+        });
+        writeJson(Keys.programs, Object.fromEntries(next.map((p) => [p.id, p])));
+        setPrograms(next);
       })
       .catch(() => {
-        // Offline or no server: the bundled program is enough.
+        // Offline or no server: the bundled programs are enough.
       });
     // Once per app start.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <ProgramContext value={program}>{children}</ProgramContext>;
+  return <ProgramsContext value={programs}>{children}</ProgramsContext>;
 }
 
-export function useProgram() {
-  return use(ProgramContext);
+/** Every program, in the order the app lists them. */
+export function usePrograms() {
+  return use(ProgramsContext);
+}
+
+export function findProgram(programs: TrainingProgram[], id: string | undefined): TrainingProgram | undefined {
+  return programs.find((p) => p.id === id);
 }
 
 export function allExercises(program: TrainingProgram): Exercise[] {
@@ -56,6 +73,15 @@ export function allExercises(program: TrainingProgram): Exercise[] {
 
 export function findExercise(program: TrainingProgram, id: string): Exercise | undefined {
   return allExercises(program).find((e) => e.id === id);
+}
+
+/** An exercise by id in any program: ids are unique across programs. */
+export function findAnyExercise(programs: TrainingProgram[], id: string): Exercise | undefined {
+  for (const program of programs) {
+    const exercise = findExercise(program, id);
+    if (exercise) return exercise;
+  }
+  return undefined;
 }
 
 export function stageOf(program: TrainingProgram, exerciseId: string): Stage | undefined {

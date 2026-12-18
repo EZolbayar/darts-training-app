@@ -233,7 +233,7 @@ function MissLimitPicker({
   );
 }
 
-function StepButton({
+export function StepButton({
   icon,
   label,
   disabled,

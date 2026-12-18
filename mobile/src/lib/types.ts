@@ -1,6 +1,6 @@
 /** Mirrors backend/src/program/program.types.ts and the sessions API. */
 
-export type ExerciseKind = 'routine' | 'bull_rounds' | 'target_sequence' | 'visit_sequence' | 'reflection';
+export type ExerciseKind = 'routine' | 'bull_rounds' | 'target_sequence' | 'visit_sequence' | 'checkout' | 'reflection';
 
 interface ExerciseBase {
   id: string;
@@ -36,6 +36,16 @@ export interface VisitSequenceExercise extends ExerciseBase {
   };
 }
 
+/** Totals from `start` to the one the player picks, each finished in a visit on a double. */
+export interface CheckoutExercise extends ExerciseBase {
+  kind: 'checkout';
+  config: {
+    start: number;
+    finish: { default: number; min: number; max: number };
+    dartsPerVisit: number;
+  };
+}
+
 export interface ReflectionExercise extends ExerciseBase {
   kind: 'reflection';
 }
@@ -45,6 +55,7 @@ export type Exercise =
   | BullRoundsExercise
   | TargetSequenceExercise
   | VisitSequenceExercise
+  | CheckoutExercise
   | ReflectionExercise;
 
 export interface Stage {
@@ -81,6 +92,13 @@ export type ResultInput =
       exerciseId: string;
       durationSec?: number;
       details: { missLimit: number; throws: SequenceThrow[] };
+    }
+  | {
+      kind: 'checkout';
+      exerciseId: string;
+      durationSec?: number;
+      /** Per visit: 0 when it did not finish the total, else the darts it took. */
+      details: { finish: number; visits: number[] };
     }
   | {
       kind: 'reflection';

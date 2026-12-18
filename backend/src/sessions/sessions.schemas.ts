@@ -33,6 +33,13 @@ const resultSchema = z.discriminatedUnion('kind', [
     details: z.object({ missLimit: z.int().min(1).max(100), throws }),
   }),
   z.object({
+    kind: z.literal('checkout'),
+    exerciseId,
+    durationSec,
+    // Per visit: 0 when it did not finish the total, else the darts it took.
+    details: z.object({ finish: z.int().min(2).max(170), visits: z.array(z.int().min(0).max(10)).max(2000) }),
+  }),
+  z.object({
     kind: z.literal('reflection'),
     exerciseId,
     durationSec,

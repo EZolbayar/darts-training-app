@@ -1,4 +1,4 @@
-export type ExerciseKind = 'routine' | 'bull_rounds' | 'target_sequence' | 'visit_sequence' | 'reflection';
+export type ExerciseKind = 'routine' | 'bull_rounds' | 'target_sequence' | 'visit_sequence' | 'checkout' | 'reflection';
 
 interface ExerciseBase {
   id: string;
@@ -56,6 +56,21 @@ export interface VisitSequenceExercise extends ExerciseBase {
   };
 }
 
+/**
+ * Checkouts: every total from `start` up to the one the player picks, finished in one visit
+ * with the last dart a double. A finished total moves on to the next one; a bust or a visit
+ * that does not finish repeats it. Totals three darts cannot finish (159, 162, …) are skipped.
+ */
+export interface CheckoutExercise extends ExerciseBase {
+  kind: 'checkout';
+  config: {
+    start: number;
+    /** The player picks the last total before the first dart, within these bounds. */
+    finish: { default: number; min: number; max: number };
+    dartsPerVisit: number;
+  };
+}
+
 /** End-of-session review: what went worst today, notes for next time. */
 export interface ReflectionExercise extends ExerciseBase {
   kind: 'reflection';
@@ -66,6 +81,7 @@ export type Exercise =
   | BullRoundsExercise
   | TargetSequenceExercise
   | VisitSequenceExercise
+  | CheckoutExercise
   | ReflectionExercise;
 
 export interface Stage {

@@ -1,6 +1,8 @@
+import { replayCheckout, type TargetTally } from '@/lib/checkout';
 import { dayKey } from '@/lib/format';
 import { replayVisits } from '@/lib/scoring';
 import type {
+  CheckoutExercise,
   ExerciseKind,
   LocalSession,
   SessionResult,
@@ -160,6 +162,93 @@ export function weakestSectors(stats: SectorStat[], count = 3): SectorStat[] {
   return stats
     .filter((s) => s.hitRate !== null && s.misses > 0)
     .sort((a, b) => a.hitRate! - b.hitRate! || b.misses - a.misses)
+    .slice(0, count);
+}
+
+export interface CheckoutPoint {
+  sessionId: string;
+  date: string;
+  checkouts: number;
+  visits: number;
+  /** Highest total finished in the session. */
+  highest: number | null;
+  completed: boolean;
+}
+
+export interface CheckoutSummary {
+  /** Oldest first, at most `limit`. */
+  points: CheckoutPoint[];
+  checkouts: number;
+  visits: number;
+  checkoutDarts: number;
+  /** Finishes by the darts they took. */
+  byDarts: Record<number, number>;
+  /** Highest total ever finished. */
+  highest: number | null;
+  /** Every total thrown at, over all sessions. */
+  tally: Record<number, TargetTally>;
+}
+
+/** Checkout results over every session: totals finished, visits, and each total's record. */
+export function checkoutStats(sessions: LocalSession[], exercise: CheckoutExercise, limit = 12): CheckoutSummary {
+  const points: CheckoutPoint[] = [];
+  const tally: Record<number, TargetTally> = {};
+  const byDarts: Record<number, number> = {};
+  for (const session of sessions) {
+    const result = session.results.find((r) => r.exerciseId === exercise.id);
+    if (result?.kind !== 'checkout' || result.dartsThrown === 0) continue;
+    const progress = replayCheckout(result.details.visits, exercise.config, result.details.finish);
+    const finished = Object.entries(progress.tally).filter(([, t]) => t.checkouts > 0);
+    points.push({
+      sessionId: session.clientId,
+      date: session.startedAt,
+      checkouts: progress.hits,
+      visits: progress.visits,
+      highest: finished.length ? Math.max(...finished.map(([n]) => Number(n))) : null,
+      completed: progress.completed,
+    });
+    for (const [d, count] of Object.entries(progress.byDarts)) {
+      byDarts[Number(d)] = (byDarts[Number(d)] ?? 0) + count;
+    }
+    for (const [n, t] of Object.entries(progress.tally)) {
+      const sum = (tally[Number(n)] ??= { visits: 0, checkouts: 0, checkoutDarts: 0 });
+      sum.visits += t.visits;
+      sum.checkouts += t.checkouts;
+      sum.checkoutDarts += t.checkoutDarts;
+    }
+  }
+  const all = Object.values(tally);
+  const highs = points.map((p) => p.highest).filter((h): h is number => h !== null);
+  return {
+    points: points.slice(0, limit).reverse(),
+    checkouts: all.reduce((n, t) => n + t.checkouts, 0),
+    visits: all.reduce((n, t) => n + t.visits, 0),
+    checkoutDarts: all.reduce((n, t) => n + t.checkoutDarts, 0),
+    byDarts,
+    highest: highs.length ? Math.max(...highs) : null,
+    tally,
+  };
+}
+
+export interface TotalStat extends TargetTally {
+  target: number;
+  /** Checkouts per visit. */
+  rate: number;
+}
+
+/** Each total thrown at, in order, with its checkout rate. */
+export function totalStats(tally: Record<number, TargetTally>): TotalStat[] {
+  return Object.entries(tally)
+    .map(([n, t]) => ({ target: Number(n), ...t, rate: t.visits ? t.checkouts / t.visits : 0 }))
+    .filter((t) => t.visits > 0)
+    .sort((a, b) => a.target - b.target);
+}
+
+/** The totals finished least often per visit (at least one failed visit), worst first. */
+export function hardestTotals(stats: TotalStat[], count = 3): TotalStat[] {
+  return stats
+    .filter((t) => t.visits > t.checkouts)
+    .sort((a, b) => a.rate - b.rate || b.visits - a.visits)
     .slice(0, count);
 }
 

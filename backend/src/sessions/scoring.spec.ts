@@ -1,8 +1,16 @@
-import { BASIC_PROGRAM, findExercise } from '../program/program.data.js';
-import type { BullRoundsExercise, TargetSequenceExercise, VisitSequenceExercise } from '../program/program.types.js';
+import { BASIC_PROGRAM, CHECKOUT_PROGRAM, findExercise } from '../program/program.data.js';
+import type {
+  BullRoundsExercise,
+  CheckoutExercise,
+  TargetSequenceExercise,
+  VisitSequenceExercise,
+} from '../program/program.types.js';
 import {
+  checkoutTargets,
+  fewestCheckoutDarts,
   ScoringError,
   scoreBullRounds,
+  scoreCheckout,
   scoreTargetSequence,
   scoreVisitSequence,
   type BullDart,
@@ -111,5 +119,37 @@ describe('scoreVisitSequence (around the clock)', () => {
   it('rejects throws after the last sector', () => {
     const throws = [...all.flatMap(clean), { target: 20, hit: true }];
     expect(() => scoreVisitSequence({ missLimit: 5, throws }, clock.config)).toThrow('after the last target');
+  });
+});
+
+describe('scoreCheckout', () => {
+  const checkout = findExercise(CHECKOUT_PROGRAM.id, 'checkout-61') as CheckoutExercise;
+
+  it('knows the fewest darts for a total and skips those three darts cannot finish', () => {
+    expect([40, 50, 61, 99, 110, 111, 170].map(fewestCheckoutDarts)).toEqual([1, 1, 2, 3, 2, 3, 3]);
+    const all = Array.from({ length: 169 }, (_, i) => i + 2);
+    const targets = checkoutTargets(2, 170);
+    expect(all.filter((n) => !targets.includes(n))).toEqual([159, 162, 163, 165, 166, 168, 169]);
+  });
+
+  it('moves on after each finished visit and counts its darts', () => {
+    const result = scoreCheckout({ finish: 63, visits: [2, 2, 3] }, checkout.config);
+    expect(result).toEqual({ dartsThrown: 7, hits: 3, misses: 0, completed: true, goalMet: true });
+  });
+
+  it('repeats the total after a visit that did not finish, counted as a full visit', () => {
+    const result = scoreCheckout({ finish: 62, visits: [0, 0, 2] }, checkout.config);
+    expect(result).toEqual({ dartsThrown: 8, hits: 1, misses: 2, completed: false, goalMet: false });
+  });
+
+  it('rejects a finish in fewer darts than the total allows, or more than a visit has', () => {
+    expect(() => scoreCheckout({ finish: 70, visits: [1] }, checkout.config)).toThrow('61 cannot be finished in 1');
+    expect(() => scoreCheckout({ finish: 70, visits: [4] }, checkout.config)).toThrow('at most 3');
+  });
+
+  it('rejects visits after the last total and a finish outside the bounds', () => {
+    expect(() => scoreCheckout({ finish: 61, visits: [2, 0] }, checkout.config)).toThrow('after the last checkout');
+    expect(() => scoreCheckout({ finish: 60, visits: [] }, checkout.config)).toThrow('between 61 and 170');
+    expect(() => scoreCheckout({ finish: 171, visits: [] }, checkout.config)).toThrow(ScoringError);
   });
 });

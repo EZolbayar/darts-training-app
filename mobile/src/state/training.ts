@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 
 import { Keys, readJson, removeKey, writeJson } from '@/lib/storage';
-import type { ResultInput, VisitSequenceExercise } from '@/lib/types';
+import type { CheckoutExercise, ResultInput, VisitSequenceExercise } from '@/lib/types';
 
 /** A training in progress, saved after every dart so closing the app loses nothing. */
 export interface ActiveTraining {
@@ -49,4 +49,15 @@ export function preferredMissLimit(exercise: VisitSequenceExercise): number {
 
 export function rememberMissLimit(exerciseId: string, missLimit: number): void {
   writeJson(Keys.missLimits, { ...readJson<Record<string, number>>(Keys.missLimits), [exerciseId]: missLimit });
+}
+
+/** The checkout total the player picked last time for this exercise, else the program's default. */
+export function preferredCheckoutFinish(exercise: CheckoutExercise): number {
+  const { default: fallback, min, max } = exercise.config.finish;
+  const saved = readJson<Record<string, number>>(Keys.checkoutFinish)?.[exercise.id];
+  return typeof saved === 'number' && saved >= min && saved <= max ? saved : fallback;
+}
+
+export function rememberCheckoutFinish(exerciseId: string, finish: number): void {
+  writeJson(Keys.checkoutFinish, { ...readJson<Record<string, number>>(Keys.checkoutFinish), [exerciseId]: finish });
 }

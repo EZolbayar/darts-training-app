@@ -7,6 +7,12 @@ import { BASIC_PROGRAM, PROGRAMS } from './program.data.js';
 @Public()
 @Controller('programs')
 export class ProgramController {
+  /** Every program, in the order the app lists them. */
+  @Get()
+  list() {
+    return Object.values(PROGRAMS);
+  }
+
   /** The program the app shows by default. */
   @Get('current')
   current() {

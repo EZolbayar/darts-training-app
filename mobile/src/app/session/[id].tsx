@@ -6,12 +6,12 @@ import { ResultCard } from '@/components/result-card';
 import { Button, Card, Pill, Row, Screen, Text } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { formatDateTime, formatDuration } from '@/lib/format';
-import { findExercise, useProgram } from '@/state/program';
+import { findAnyExercise, findProgram, usePrograms } from '@/state/program';
 import { useSessions } from '@/state/sessions';
 
 export default function SessionDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const program = useProgram();
+  const programs = usePrograms();
   const { sessions, deleteSession } = useSessions();
   const [deleting, setDeleting] = useState(false);
   const session = sessions.find((s) => s.clientId === id);
@@ -26,7 +26,8 @@ export default function SessionDetailScreen() {
     );
   }
 
-  const titleOf = (exerciseId: string) => findExercise(program, exerciseId)?.title ?? exerciseId;
+  const titleOf = (exerciseId: string) => findAnyExercise(programs, exerciseId)?.title ?? exerciseId;
+  const program = findProgram(programs, session.programId);
   const durationSec = session.finishedAt ? (Date.parse(session.finishedAt) - Date.parse(session.startedAt)) / 1000 : 0;
   const scored = session.results.filter((r) => r.dartsThrown > 0);
   const goalsMet = scored.filter((r) => r.goalMet).length;
@@ -57,6 +58,7 @@ export default function SessionDetailScreen() {
       <Stack.Screen options={{ title: formatDateTime(session.startedAt).slice(0, 10) }} />
       <Card>
         <Text variant="heading">{formatDateTime(session.startedAt)}</Text>
+        {program ? <Text variant="caption">{program.title}</Text> : null}
         <Row gap={Spacing.sm} style={styles.wrap}>
           {durationSec > 0 ? <Pill label={formatDuration(durationSec)} /> : null}
           <Pill label={`${session.results.length} дасгал`} />
@@ -87,7 +89,7 @@ export default function SessionDetailScreen() {
           <ResultCard
             key={result.exerciseId}
             result={result}
-            exercise={findExercise(program, result.exerciseId)}
+            exercise={findAnyExercise(programs, result.exerciseId)}
             titleOf={titleOf}
           />
         ))}

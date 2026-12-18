@@ -1,4 +1,9 @@
-import type { BullRoundsExercise, TargetSequenceExercise, VisitSequenceExercise } from '../program/program.types.js';
+import type {
+  BullRoundsExercise,
+  CheckoutExercise,
+  TargetSequenceExercise,
+  VisitSequenceExercise,
+} from '../program/program.types.js';
 
 export type BullDart = 'miss' | 'outer' | 'inner';
 
@@ -122,4 +127,73 @@ export function scoreVisitSequence(details: VisitSequenceDetails, config: VisitS
   });
   const completed = index === config.targets.length;
   return { dartsThrown: details.throws.length, hits, misses, completed, goalMet: completed };
+}
+
+export interface CheckoutDetails {
+  /** The last total the player picked. */
+  finish: number;
+  /** One entry per visit: 0 when it did not finish the total, else the darts it took. */
+  visits: number[];
+}
+
+const numbered = Array.from({ length: 20 }, (_, i) => [i + 1, 2 * (i + 1), 3 * (i + 1)]).flat();
+const DART_SCORES = [...new Set([25, 50, ...numbered])];
+const DOUBLE_FINISHES = new Set([50, ...Array.from({ length: 20 }, (_, i) => 2 * (i + 1))]);
+const fewest = new Map<number, number>();
+
+/** Fewest darts that finish `total` with the last on a double; Infinity when three cannot. */
+export function fewestCheckoutDarts(total: number): number {
+  let darts = fewest.get(total);
+  if (darts === undefined) {
+    if (DOUBLE_FINISHES.has(total)) darts = 1;
+    else if (DART_SCORES.some((a) => DOUBLE_FINISHES.has(total - a))) darts = 2;
+    else if (DART_SCORES.some((a) => DART_SCORES.some((b) => DOUBLE_FINISHES.has(total - a - b)))) darts = 3;
+    else darts = Infinity;
+    fewest.set(total, darts);
+  }
+  return darts;
+}
+
+/** The totals to finish, in order: `start` to `finish`, leaving out those three darts cannot finish. */
+export function checkoutTargets(start: number, finish: number): number[] {
+  const targets: number[] = [];
+  for (let n = start; n <= finish; n++) if (fewestCheckoutDarts(n) <= 3) targets.push(n);
+  return targets;
+}
+
+/**
+ * Replays the visits at each total in turn: a finished visit moves on to the next total, any
+ * other repeats it and counts as a full visit of darts. Hits are finished totals, misses
+ * visits that did not finish. A finish in fewer darts than the total allows is rejected.
+ */
+export function scoreCheckout(details: CheckoutDetails, config: CheckoutExercise['config']): ResultSummary {
+  const { min, max } = config.finish;
+  if (details.finish < min || details.finish > max) {
+    throw new ScoringError(`Finish must be between ${min} and ${max}`);
+  }
+  const targets = checkoutTargets(config.start, details.finish);
+  let index = 0;
+  let checkouts = 0;
+  let failed = 0;
+  let darts = 0;
+  details.visits.forEach((visit, i) => {
+    const target = targets[index];
+    if (target === undefined) throw new ScoringError(`Visit ${i + 1} comes after the last checkout`);
+    if (visit > config.dartsPerVisit) {
+      throw new ScoringError(`Visit ${i + 1} has ${visit} darts; at most ${config.dartsPerVisit} allowed`);
+    }
+    if (visit === 0) {
+      failed++;
+      darts += config.dartsPerVisit;
+      return;
+    }
+    if (visit < fewestCheckoutDarts(target)) {
+      throw new ScoringError(`Visit ${i + 1}: ${target} cannot be finished in ${visit} darts`);
+    }
+    checkouts++;
+    darts += visit;
+    index++;
+  });
+  const completed = index === targets.length;
+  return { dartsThrown: darts, hits: checkouts, misses: failed, completed, goalMet: completed };
 }

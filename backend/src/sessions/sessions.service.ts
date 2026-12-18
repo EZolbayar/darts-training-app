@@ -4,6 +4,7 @@ import type { Exercise } from '../program/program.types.js';
 import {
   ScoringError,
   scoreBullRounds,
+  scoreCheckout,
   scoreTargetSequence,
   scoreVisitSequence,
   type ResultSummary,
@@ -88,6 +89,9 @@ function summarize(exercise: Exercise, input: ExerciseResultInput): ResultSummar
   }
   if (input.kind === 'visit_sequence' && exercise.kind === 'visit_sequence') {
     return scoreVisitSequence(input.details, exercise.config);
+  }
+  if (input.kind === 'checkout' && exercise.kind === 'checkout') {
+    return scoreCheckout(input.details, exercise.config);
   }
   const completed = input.kind === 'routine' ? input.details.completed : true;
   return { dartsThrown: 0, hits: 0, misses: 0, completed, goalMet: completed };

@@ -70,6 +70,11 @@ describe('Darts training API (e2e)', () => {
     expect(res.body.stages).toHaveLength(3);
   });
 
+  it('lists every program', async () => {
+    const res = await request(app.getHttpServer()).get('/programs').expect(200);
+    expect(res.body.map((p: { id: string }) => p.id)).toEqual(['basic-v1', 'checkout-v1']);
+  });
+
   it('registers, rejects a duplicate email, and signs in', async () => {
     const credentials = { email: 'Player@Example.com', password: 'bullseye-50' };
     const registered = await request(app.getHttpServer())
@@ -139,6 +144,39 @@ describe('Darts training API (e2e)', () => {
       .get(`/sessions/${created.body.id}`)
       .auth(token, { type: 'bearer' })
       .expect(404);
+  });
+
+  it('scores a checkout session and rejects an impossible finish', async () => {
+    const result = {
+      kind: 'checkout',
+      exerciseId: 'checkout-61',
+      // 61 missed once, then finished in two darts; 62 in two.
+      details: { finish: 70, visits: [0, 2, 2] },
+    };
+    const body = {
+      clientId: randomUUID(),
+      programId: 'checkout-v1',
+      startedAt: '2026-11-30T10:00:00.000Z',
+      results: [result],
+    };
+    const created = await request(app.getHttpServer())
+      .post('/sessions')
+      .auth(token, { type: 'bearer' })
+      .send(body)
+      .expect(201);
+    expect(created.body.results[0]).toMatchObject({ dartsThrown: 7, hits: 2, misses: 1, completed: false });
+
+    const oneDart = {
+      ...body,
+      clientId: randomUUID(),
+      results: [{ ...result, details: { finish: 70, visits: [1] } }],
+    };
+    await request(app.getHttpServer()).post('/sessions').auth(token, { type: 'bearer' }).send(oneDart).expect(400);
+
+    await request(app.getHttpServer())
+      .delete(`/sessions/${created.body.id}`)
+      .auth(token, { type: 'bearer' })
+      .expect(204);
   });
 
   it('pages sessions newest first', async () => {

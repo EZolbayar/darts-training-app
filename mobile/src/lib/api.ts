@@ -79,7 +79,7 @@ export const api = {
 
   me: (token: string) => request<User>('/auth/me', { token }).then((r) => r.data),
 
-  currentProgram: () => request<TrainingProgram>('/programs/current', { timeoutMs: 8_000 }).then((r) => r.data),
+  programs: () => request<TrainingProgram[]>('/programs', { timeoutMs: 8_000 }).then((r) => r.data),
 
   uploadSession: (token: string, session: LocalSession) =>
     request<ServerSession>('/sessions', {

@@ -129,7 +129,40 @@ export const BASIC_PROGRAM: TrainingProgram = {
   ],
 };
 
-export const PROGRAMS: Record<string, TrainingProgram> = { [BASIC_PROGRAM.id]: BASIC_PROGRAM };
+/** Checkout practice: 61 and up, three darts a total, finishing on a double. */
+export const CHECKOUT_PROGRAM: TrainingProgram = {
+  id: 'checkout-v1',
+  version: 1,
+  title: 'Гарааны бэлтгэл',
+  description: '61-ээс сонгосон тоо хүртэл (170 хүртэл) тоо бүрийг 3 сумаар, double-аар дуусгах дасгал.',
+  totalMinutes: 30,
+  stages: [
+    {
+      id: 'checkouts',
+      order: 1,
+      title: 'Гараа',
+      subtitle: '61-ээс 170 хүртэл',
+      durationMin: 30,
+      exercises: [
+        {
+          id: 'checkout-61',
+          kind: 'checkout',
+          title: '61-ээс дээш гараа',
+          durationSec: 1800,
+          description:
+            '61 онооноос эхэлнэ. 3 сумандаа яг 0 болгож, сүүлийн сумаа double-д (эсвэл 50-д) оруулбал "Дуусгасан" дараад хэдэн сумаар дуусгаснаа сонгоно, дараагийн тоо руу шилжинэ. Чадахгүй бол (bust ч мөн) "Алдсан" дараад тэр тоогоо дахин шиднэ. 3 сумаар дуусгах боломжгүй 159, 162, 163, 165, 166, 168, 169-ийг алгасна.',
+          goal: 'Сонгосон тоо хүртэл бүгдийг нь дуусгах.',
+          config: { start: 61, finish: { default: 100, min: 61, max: 170 }, dartsPerVisit: 3 },
+        },
+      ],
+    },
+  ],
+};
+
+/** Every program, in the order the app lists them. */
+export const BUNDLED_PROGRAMS: TrainingProgram[] = [BASIC_PROGRAM, CHECKOUT_PROGRAM];
+
+export const PROGRAMS: Record<string, TrainingProgram> = Object.fromEntries(BUNDLED_PROGRAMS.map((p) => [p.id, p]));
 
 export function findExercise(programId: string, exerciseId: string): Exercise | undefined {
   for (const stage of PROGRAMS[programId]?.stages ?? []) {

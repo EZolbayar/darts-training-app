@@ -1,11 +1,6 @@
+export { Keys } from '@/lib/storage-keys';
+
 /** Web build (preview only): localStorage instead of the SQLite key-value store. */
-export const Keys = {
-  sessions: 'sessions.v1',
-  activeTraining: 'activeTraining.v1',
-  program: 'program.v1',
-  lastSyncAt: 'lastSyncAt.v1',
-  missLimits: 'missLimits.v1',
-} as const;
 
 export function readJson<T>(key: string): T | null {
   const raw = globalThis.localStorage?.getItem(key);

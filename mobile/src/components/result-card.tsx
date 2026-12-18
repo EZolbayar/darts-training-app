@@ -4,8 +4,9 @@ import { Icon } from '@/components/icon';
 import { Card, Pill, Row, Text } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { formatClock, formatPercent } from '@/lib/format';
+import { replayCheckout } from '@/lib/checkout';
 import { hitRate, replaySequence, replayVisits, targetLabel } from '@/lib/scoring';
-import type { Exercise, SequenceThrow, SessionResult, VisitSequenceExercise } from '@/lib/types';
+import type { CheckoutExercise, Exercise, SequenceThrow, SessionResult, VisitSequenceExercise } from '@/lib/types';
 
 /** One exercise of a finished session, laid out like the paper training sheet. */
 export function ResultCard({
@@ -55,6 +56,29 @@ export function ResultCard({
         <Text variant="body" color={result.details.note ? Colors.text : Colors.textMuted}>
           {result.details.note || 'Тэмдэглэл бичээгүй.'}
         </Text>
+      </Card>
+    );
+  }
+
+  if (result.kind === 'checkout' && exercise?.kind === 'checkout') {
+    return (
+      <Card>
+        <Row style={styles.spaceBetween}>
+          <Text variant="subheading" style={styles.flex}>
+            {title}
+          </Text>
+          {result.goalMet ? (
+            <Pill label="Зорилго ✓" color={Colors.hit} bg={Colors.hitSoft} />
+          ) : (
+            <Pill label="Дуусаагүй" />
+          )}
+        </Row>
+        <CheckoutSummary
+          visits={result.details.visits}
+          finish={result.details.finish}
+          exercise={exercise}
+          durationSec={result.durationSec}
+        />
       </Card>
     );
   }
@@ -140,6 +164,62 @@ function VisitSummary({
   );
 }
 
+/** Totals finished out of the run picked, the darts each finish took and the visits it needed. */
+function CheckoutSummary({
+  visits,
+  finish,
+  exercise,
+  durationSec,
+}: {
+  visits: number[];
+  finish: number;
+  exercise: CheckoutExercise;
+  durationSec?: number;
+}) {
+  const progress = replayCheckout(visits, exercise.config, finish);
+  const reached = progress.targets.slice(0, progress.index + (progress.completed ? 0 : 1));
+  const byDarts = Object.entries(progress.byDarts).sort(([a], [b]) => Number(a) - Number(b));
+  const avgDarts = progress.hits
+    ? byDarts.reduce((n, [d, count]) => n + Number(d) * count, 0) / progress.hits
+    : null;
+  return (
+    <>
+      <Row gap={Spacing.lg} style={styles.wrap}>
+        <Metric label="Дуусгасан" value={`${progress.hits}/${progress.targets.length}`} />
+        <Metric label="Оролдлого" value={String(progress.visits)} />
+        <Metric label="Амжилт" value={formatPercent(progress.visits ? progress.hits / progress.visits : null)} />
+        <Metric label="Дундаж сум" value={avgDarts == null ? '—' : avgDarts.toFixed(1)} />
+        {durationSec ? <Metric label="Хугацаа" value={formatClock(durationSec)} /> : null}
+      </Row>
+      {byDarts.length ? (
+        <Text variant="body" color={Colors.textMuted}>
+          {byDarts.map(([d, count]) => `${d} сумаар: ${count}`).join(' · ')}
+        </Text>
+      ) : null}
+      <Text variant="caption">
+        {progress.targets[0]}-ээс {finish} хүртэл · хэдэн сумаар, хэдэн оролдлогоор
+      </Text>
+      <View style={styles.grid}>
+        {reached.map((t, i) => {
+          const done = i < progress.index;
+          const tally = progress.tally[t];
+          const count = tally?.visits ?? 0;
+          return (
+            <View key={t} style={[styles.cell, styles.targetCell, done ? styles.cellDone : styles.cellOpen]}>
+              <Text variant="label" color={done ? Colors.hit : Colors.miss}>
+                {t}
+              </Text>
+              <Text variant="caption" color={count > 1 || !done ? Colors.miss : Colors.textFaint}>
+                {done ? `${tally!.checkoutDarts}с${count > 1 ? ` ×${count}` : ''}` : count ? `×${count}` : ' '}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+    </>
+  );
+}
+
 /** The targets in order: the first `cleared` in green, misses per target underneath. */
 function TargetGrid({
   targets,
@@ -199,5 +279,7 @@ const styles = StyleSheet.create({
   roundCell: { width: 46 },
   targetCell: { width: '18.4%' },
   cellDone: { borderColor: Colors.hit },
+  cellOpen: { borderColor: Colors.miss },
+  wrap: { flexWrap: 'wrap', rowGap: Spacing.sm },
   tabular: { fontVariant: ['tabular-nums'] },
 });

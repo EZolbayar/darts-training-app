@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { Colors } from '@/constants/theme';
 import { AuthProvider } from '@/state/auth';
-import { ProgramProvider } from '@/state/program';
+import { ProgramsProvider } from '@/state/program';
 import { SessionsProvider } from '@/state/sessions';
 
 const theme = {
@@ -22,7 +22,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <AuthProvider>
-        <ProgramProvider>
+        <ProgramsProvider>
           <SessionsProvider>
             <StatusBar style="light" />
             <Stack
@@ -37,11 +37,12 @@ export default function RootLayout() {
                 name="train"
                 options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }}
               />
+              <Stack.Screen name="program/[id]" options={{ title: '', headerBackTitle: 'Буцах' }} />
               <Stack.Screen name="session/[id]" options={{ title: 'Бэлтгэлийн дүн', headerBackTitle: 'Буцах' }} />
               <Stack.Screen name="auth" options={{ title: 'Нэвтрэх', presentation: 'modal' }} />
             </Stack>
           </SessionsProvider>
-        </ProgramProvider>
+        </ProgramsProvider>
       </AuthProvider>
     </ThemeProvider>
   );

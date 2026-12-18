@@ -5,6 +5,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BullRoundsScorer } from '@/components/exercises/bull-rounds-scorer';
+import { CheckoutScorer } from '@/components/exercises/checkout-scorer';
 import { ReflectionStep, type TitledResult } from '@/components/exercises/reflection-step';
 import { RoutineStep } from '@/components/exercises/routine-step';
 import { TargetSequenceScorer } from '@/components/exercises/target-sequence-scorer';
@@ -15,18 +16,19 @@ import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatClock } from '@/lib/format';
 import { toSessionResult, weakestResult } from '@/lib/scoring';
 import type { Exercise, LocalSession, ResultInput, SessionResult } from '@/lib/types';
-import { allExercises, findExercise, stageOf, useProgram } from '@/state/program';
+import { allExercises, findExercise, findProgram, stageOf, usePrograms } from '@/state/program';
 import { useSessions } from '@/state/sessions';
 import {
   clearActiveTraining,
   loadActiveTraining,
   newTraining,
+  preferredCheckoutFinish,
   preferredMissLimit,
   saveActiveTraining,
   type ActiveTraining,
 } from '@/state/training';
 
-const SCORED = new Set<Exercise['kind']>(['bull_rounds', 'target_sequence', 'visit_sequence']);
+const SCORED = new Set<Exercise['kind']>(['bull_rounds', 'target_sequence', 'visit_sequence', 'checkout']);
 
 // Read the clock outside render: these only run from event handlers.
 const nowMs = () => Date.now();
@@ -39,16 +41,18 @@ function KeepScreenOn() {
 }
 
 export default function TrainScreen() {
-  const program = useProgram();
+  const programs = usePrograms();
   const { addSession } = useSessions();
-  const params = useLocalSearchParams<{ exercise?: string; resume?: string }>();
+  const params = useLocalSearchParams<{ program?: string; exercise?: string; resume?: string }>();
 
   const [training, setTraining] = useState<ActiveTraining>(() => {
     const saved = params.resume ? loadActiveTraining() : null;
     if (saved) return saved;
-    const single = params.exercise ? findExercise(program, params.exercise) : undefined;
-    return newTraining(program.id, single ? [single.id] : allExercises(program).map((e) => e.id));
+    const chosen = findProgram(programs, params.program) ?? programs[0];
+    const single = params.exercise ? findExercise(chosen, params.exercise) : undefined;
+    return newTraining(chosen.id, single ? [single.id] : allExercises(chosen).map((e) => e.id));
   });
+  const program = findProgram(programs, training.programId) ?? programs[0];
   const [enteredAt, setEnteredAt] = useState(() => Date.now());
 
   useEffect(() => {
@@ -155,8 +159,8 @@ export default function TrainScreen() {
             <Icon name="close" size={22} color={Colors.text} />
           </Pressable>
           <Text variant="label">
-            {single ? 'Дан дасгал' : `Дасгал ${training.index + 1}/${training.exerciseIds.length}`}
-            {stage ? ` · ${stage.title}` : ''}
+            {single ? program.title : `Дасгал ${training.index + 1}/${training.exerciseIds.length}`}
+            {stage && program.stages.length > 1 ? ` · ${stage.title}` : ''}
           </Text>
           <ElapsedClock since={enteredAt} planned={exercise?.durationSec} />
         </Row>
@@ -216,6 +220,14 @@ export default function TrainScreen() {
               missLimit={result?.kind === 'visit_sequence' ? result.details.missLimit : preferredMissLimit(exercise)}
               throws={result?.kind === 'visit_sequence' ? result.details.throws : []}
               onChange={(details) => setResult({ kind: 'visit_sequence', exerciseId: exercise.id, details })}
+            />
+          ) : null}
+          {exercise?.kind === 'checkout' ? (
+            <CheckoutScorer
+              exercise={exercise}
+              finish={result?.kind === 'checkout' ? result.details.finish : preferredCheckoutFinish(exercise)}
+              visits={result?.kind === 'checkout' ? (result.details.visits ?? []) : []}
+              onChange={(details) => setResult({ kind: 'checkout', exerciseId: exercise.id, details })}
             />
           ) : null}
           {exercise?.kind === 'reflection' ? (

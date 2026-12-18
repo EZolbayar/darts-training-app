@@ -5,11 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { Row, Text } from '@/components/ui';
 import { Colors, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
-import { formatDateTime, formatDuration } from '@/lib/format';
+import { replayCheckout } from '@/lib/checkout';
+import { formatDateTime, formatDuration, formatPercent } from '@/lib/format';
 import { replayVisits } from '@/lib/scoring';
 import type { Exercise, SessionResult } from '@/lib/types';
 import { useAuth } from '@/state/auth';
-import { findExercise, useProgram } from '@/state/program';
+import { findAnyExercise, findProgram, usePrograms } from '@/state/program';
 import { useSessions, type StoredSession } from '@/state/sessions';
 
 function headline(result: SessionResult | undefined, kind: 'hits' | 'misses' | 'darts') {
@@ -66,12 +67,28 @@ export default function HistoryScreen() {
   );
 }
 
+/** Totals finished, the highest of them, and finishes per visit. */
+function CheckoutMetrics({ result, exercise }: { result: SessionResult; exercise: Exercise | undefined }) {
+  if (result.kind !== 'checkout' || exercise?.kind !== 'checkout') return null;
+  const progress = replayCheckout(result.details.visits, exercise.config, result.details.finish);
+  const highest = progress.index > 0 ? progress.targets[progress.index - 1] : null;
+  return (
+    <Row gap={Spacing.sm} style={styles.metrics}>
+      <Metric label="Дуусгасан" value={`${progress.hits}/${progress.targets.length}`} />
+      <Metric label="Хамгийн өндөр" value={highest ? String(highest) : '—'} />
+      <Metric label="Амжилт" value={formatPercent(progress.visits ? progress.hits / progress.visits : null)} />
+    </Row>
+  );
+}
+
 function SessionRow({ session }: { session: StoredSession }) {
-  const program = useProgram();
+  const programs = usePrograms();
+  const program = findProgram(programs, session.programId);
   const get = (id: string) => session.results.find((r) => r.exerciseId === id);
   const durationSec = session.finishedAt ? (Date.parse(session.finishedAt) - Date.parse(session.startedAt)) / 1000 : 0;
   const scored = session.results.filter((r) => r.dartsThrown > 0);
-  const single = session.results.length === 1 ? findExercise(program, session.results[0].exerciseId) : undefined;
+  const single = session.results.length === 1 ? findAnyExercise(programs, session.results[0].exerciseId) : undefined;
+  const checkout = session.results.find((r) => r.kind === 'checkout');
 
   return (
     <Pressable
@@ -86,16 +103,18 @@ function SessionRow({ session }: { session: StoredSession }) {
         />
       </Row>
       <Text variant="caption">
-        {single ? single.title : `${session.results.length} дасгал`}
+        {single ? single.title : `${program ? `${program.title} · ` : ''}${session.results.length} дасгал`}
         {durationSec > 0 ? ` · ${formatDuration(durationSec)}` : ''}
         {scored.length ? ` · зорилго ${scored.filter((r) => r.goalMet).length}/${scored.length}` : ''}
       </Text>
-      {scored.length ? (
+      {checkout ? (
+        <CheckoutMetrics result={checkout} exercise={findAnyExercise(programs, checkout.exerciseId)} />
+      ) : scored.length ? (
         <Row gap={Spacing.sm} style={styles.metrics}>
           <Metric label="Bull" value={headline(get('bull-90'), 'hits')} />
           <Metric
             label="Сектор"
-            value={sectorHeadline(get('around-the-clock'), findExercise(program, 'around-the-clock'))}
+            value={sectorHeadline(get('around-the-clock'), findAnyExercise(programs, 'around-the-clock'))}
           />
           <Metric label="Double" value={headline(get('doubles-around'), 'darts')} />
         </Row>

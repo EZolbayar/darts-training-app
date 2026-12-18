@@ -1,3 +1,4 @@
+import { replayCheckout } from '@/lib/checkout';
 import type {
   BullDart,
   BullRoundsExercise,
@@ -156,6 +157,14 @@ export function summarize(exercise: Exercise, input: ResultInput): ResultSummary
       input.details.throws,
       exercise.config,
       input.details.missLimit,
+    );
+    return { dartsThrown, hits, misses, completed, goalMet };
+  }
+  if (input.kind === 'checkout' && exercise.kind === 'checkout') {
+    const { dartsThrown, hits, misses, completed, goalMet } = replayCheckout(
+      input.details.visits,
+      exercise.config,
+      input.details.finish,
     );
     return { dartsThrown, hits, misses, completed, goalMet };
   }

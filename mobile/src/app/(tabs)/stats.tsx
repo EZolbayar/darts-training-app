@@ -6,23 +6,32 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { formatDuration, formatPercent, formatShortDate } from '@/lib/format';
 import { targetLabel } from '@/lib/scoring';
 import {
+  checkoutStats,
   computeStreak,
   exerciseTrend,
+  hardestTotals,
   sectorStats,
+  totalStats,
   totalTrainingSec,
   visitTrend,
   weakestSectors,
   type ExerciseTrend,
   type SectorStat,
 } from '@/lib/stats';
-import type { BullRoundsExercise, LocalSession, TargetSequenceExercise, VisitSequenceExercise } from '@/lib/types';
-import { allExercises, useProgram } from '@/state/program';
+import type {
+  BullRoundsExercise,
+  CheckoutExercise,
+  LocalSession,
+  TargetSequenceExercise,
+  VisitSequenceExercise,
+} from '@/lib/types';
+import { allExercises, usePrograms } from '@/state/program';
 import { useSessions } from '@/state/sessions';
 
 export default function StatsScreen() {
-  const program = useProgram();
+  const programs = usePrograms();
   const { sessions } = useSessions();
-  const exercises = allExercises(program);
+  const exercises = programs.flatMap(allExercises);
   const totalDarts = sessions.reduce((n, s) => n + s.results.reduce((m, r) => m + r.dartsThrown, 0), 0);
 
   return (
@@ -57,6 +66,9 @@ export default function StatsScreen() {
         }
         if (exercise.kind === 'visit_sequence') {
           return <VisitStats key={exercise.id} exercise={exercise} sessions={sessions} />;
+        }
+        if (exercise.kind === 'checkout') {
+          return <CheckoutStats key={exercise.id} exercise={exercise} sessions={sessions} />;
         }
         return null;
       })}
@@ -209,6 +221,84 @@ function VisitStats({ exercise, sessions }: { exercise: VisitSequenceExercise; s
           }))}
         />
       </Card>
+    </View>
+  );
+}
+
+function CheckoutStats({ exercise, sessions }: { exercise: CheckoutExercise; sessions: LocalSession[] }) {
+  const summary = checkoutStats(sessions, exercise);
+  const totals = totalStats(summary.tally);
+  const hardest = hardestTotals(totals);
+  return (
+    <View style={styles.section}>
+      <SectionTitle title={exercise.title} />
+      <Card>
+        <Row gap={Spacing.sm}>
+          <Mini label="Дуусгасан" value={String(summary.checkouts)} />
+          <Mini label="Амжилт" value={formatPercent(summary.visits ? summary.checkouts / summary.visits : null)} />
+          <Mini label="Хамгийн өндөр" value={summary.highest == null ? '—' : String(summary.highest)} />
+          <Mini
+            label="Дундаж сум"
+            value={summary.checkouts ? (summary.checkoutDarts / summary.checkouts).toFixed(1) : '—'}
+          />
+        </Row>
+        {Object.keys(summary.byDarts).length ? (
+          <Text variant="body" color={Colors.textMuted}>
+            {Object.entries(summary.byDarts)
+              .sort(([a], [b]) => Number(a) - Number(b))
+              .map(([d, count]) => `${d} сумаар: ${count}`)
+              .join(' · ')}
+          </Text>
+        ) : null}
+        <Text variant="caption">Дуусгасан тоо (бэлтгэл бүрээр)</Text>
+        <BarChart
+          bars={summary.points.map((p) => ({
+            key: p.sessionId,
+            value: p.checkouts,
+            label: formatShortDate(p.date),
+            detail: `${formatShortDate(p.date)} · ${p.checkouts} дуусгасан, ${p.visits} оролдлого${p.highest ? `, хамгийн өндөр ${p.highest}` : ''}`,
+            goalMet: p.completed,
+          }))}
+        />
+      </Card>
+      {totals.length ? (
+        <Card>
+          <View style={styles.sectorHeader}>
+            <Text variant="label">Тоо бүрээр</Text>
+            <Text variant="caption">Дуусгасан хувь · дуусгасан/оролдлого, бүх бэлтгэлээр</Text>
+          </View>
+          <View style={styles.sectorGrid}>
+            {totals.map((t) => (
+              <View key={t.target} style={[styles.sectorChip, hardest.includes(t) && styles.sectorChipWeak]}>
+                <Text variant="caption" color={Colors.textMuted}>
+                  {t.target}
+                </Text>
+                <Text variant="subheading" color={rateColor(t.rate)}>
+                  {formatPercent(t.rate)}
+                </Text>
+                <Text variant="caption" color={Colors.textFaint}>
+                  {t.checkouts}/{t.visits}
+                </Text>
+              </View>
+            ))}
+          </View>
+          {hardest.length ? (
+            <View style={styles.weakest}>
+              <Text variant="label">Хамгийн хэцүү</Text>
+              {hardest.map((t) => (
+                <Row key={t.target} style={styles.weakestRow}>
+                  <Text variant="subheading" color={Colors.miss}>
+                    {t.target}
+                  </Text>
+                  <Text variant="body" color={Colors.textMuted}>
+                    {t.visits} оролдлогоос {t.checkouts} дуусгасан · {formatPercent(t.rate)}
+                  </Text>
+                </Row>
+              ))}
+            </View>
+          ) : null}
+        </Card>
+      ) : null}
     </View>
   );
 }
