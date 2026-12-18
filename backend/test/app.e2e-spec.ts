@@ -80,6 +80,14 @@ describe('Darts training API (e2e)', () => {
     expect(registered.body.user.passwordHash).toBeUndefined();
 
     await request(app.getHttpServer()).post('/auth/register').send(credentials).expect(409);
+    const invalid = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({ email: 'not-an-email', password: 'short' })
+      .expect(400);
+    expect(invalid.body.message).toEqual([
+      'email: Имэйл хаяг буруу байна',
+      'password: Нууц үг хамгийн багадаа 8 тэмдэгт байна',
+    ]);
     await request(app.getHttpServer())
       .post('/auth/login')
       .send({ ...credentials, password: 'wrong-password' })

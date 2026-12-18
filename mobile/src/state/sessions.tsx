@@ -48,7 +48,7 @@ function fromServer(session: ServerSession, ownerId: string): StoredSession {
 }
 
 export function SessionsProvider({ children }: { children: ReactNode }) {
-  const { state: auth, signOut } = useAuth();
+  const { state: auth, expire } = useAuth();
   const [sessions, setSessions] = useState<StoredSession[]>(() => readJson<StoredSession[]>(Keys.sessions) ?? []);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -107,8 +107,8 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
       setSyncError(null);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        setSyncError('Нэвтрэх хугацаа дууссан. Дахин нэвтэрнэ үү.');
-        await signOut();
+        setSyncError(null);
+        await expire();
       } else {
         setSyncError(error instanceof Error ? error.message : 'Синк амжилтгүй боллоо');
       }
@@ -137,6 +137,10 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
       try {
         await api.deleteSession(token, session.serverId);
       } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          await expire();
+          throw new Error('Нэвтрэх хугацаа дууссан. Дахин нэвтэрч байж серверээс устгана.');
+        }
         if (!(error instanceof ApiError && error.status === 404)) throw error;
       }
     }

@@ -15,6 +15,9 @@ export const Colors = {
   hitSoft: '#123524',
   miss: '#E5484D',
   missSoft: '#3B1517',
+  /** The board's colours for the bull: bullseye (50) red, outer bull (25) green. */
+  bullseye: '#E5484D',
+  outerBull: '#30A46C',
   info: '#3E9BFF',
   infoSoft: '#0F2A47',
 } as const;

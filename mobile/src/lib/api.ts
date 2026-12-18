@@ -56,7 +56,9 @@ async function request<T>(path: string, { method = 'GET', body, token, timeoutMs
   if (res.status === 204) return { status: res.status, data: undefined as T };
   const data = await res.json().catch(() => undefined);
   if (!res.ok) {
-    const message = Array.isArray(data?.message) ? data.message.join('\n') : (data?.message ?? `HTTP ${res.status}`);
+    // Validation errors come as "field: message"; the screens show the message alone.
+    const messages: string[] = Array.isArray(data?.message) ? data.message : [data?.message ?? `HTTP ${res.status}`];
+    const message = messages.map((m) => String(m).replace(/^[\w.]+: /, '')).join('\n');
     throw new ApiError(res.status, message);
   }
   return { status: res.status, data: data as T };

@@ -11,7 +11,7 @@ import { useAuth } from '@/state/auth';
 import { useSessions } from '@/state/sessions';
 
 export default function ProfileScreen() {
-  const { state: auth, signOut } = useAuth();
+  const { state: auth, notice, signOut } = useAuth();
   const { sync, syncing, lastSyncAt, syncError, unsyncedCount } = useSessions();
 
   function confirmSignOut() {
@@ -48,6 +48,11 @@ export default function ProfileScreen() {
       ) : (
         <Card>
           <Text variant="subheading">Нэвтрээгүй байна</Text>
+          {notice ? (
+            <Text variant="body" color={Colors.primary}>
+              {notice}
+            </Text>
+          ) : null}
           <Text variant="body" color={Colors.textMuted}>
             Бэлтгэлүүд энэ утсан дээр хадгалагдаж байна. Нэвтэрвэл сервер дээр нөөцлөгдөж, өөр төхөөрөмжөөс харах
             боломжтой болно.

@@ -1,6 +1,12 @@
 import { dayKey } from '@/lib/format';
 import { replayVisits } from '@/lib/scoring';
-import type { ExerciseKind, LocalSession, SessionResult, VisitSequenceExercise } from '@/lib/types';
+import type {
+  ExerciseKind,
+  LocalSession,
+  SessionResult,
+  TargetSequenceExercise,
+  VisitSequenceExercise,
+} from '@/lib/types';
 
 /** Consecutive days with a session, ending today (or yesterday: today's can still happen). */
 export function computeStreak(sessions: Pick<LocalSession, 'startedAt'>[], now = new Date()): number {
@@ -111,6 +117,50 @@ export function visitTrend(sessions: LocalSession[], exercise: VisitSequenceExer
     if (points.length === limit) break;
   }
   return points.reverse();
+}
+
+export interface SectorStat {
+  target: number;
+  darts: number;
+  hits: number;
+  misses: number;
+  /** Hits / darts; null when no dart was thrown at it yet. */
+  hitRate: number | null;
+}
+
+/**
+ * Darts, hits and misses per target of a target-sequence exercise (doubles around the
+ * board), over every session, in the exercise's order. Darts are counted the way the
+ * scoring replays them: each goes to the target in play, and a hit moves to the next.
+ */
+export function sectorStats(sessions: LocalSession[], exercise: TargetSequenceExercise): SectorStat[] {
+  const { targets } = exercise.config;
+  const counts = targets.map(() => ({ darts: 0, hits: 0 }));
+  for (const session of sessions) {
+    const result = session.results.find((r) => r.exerciseId === exercise.id);
+    if (result?.kind !== 'target_sequence') continue;
+    let index = 0;
+    for (const dart of result.details.throws) {
+      if (index >= targets.length) break;
+      counts[index].darts++;
+      if (dart.hit) {
+        counts[index].hits++;
+        index++;
+      }
+    }
+  }
+  return targets.map((target, i) => {
+    const { darts, hits } = counts[i];
+    return { target, darts, hits, misses: darts - hits, hitRate: darts ? hits / darts : null };
+  });
+}
+
+/** The targets hit least often (at least one dart thrown), worst first. */
+export function weakestSectors(stats: SectorStat[], count = 3): SectorStat[] {
+  return stats
+    .filter((s) => s.hitRate !== null && s.misses > 0)
+    .sort((a, b) => a.hitRate! - b.hitRate! || b.misses - a.misses)
+    .slice(0, count);
 }
 
 export function totalTrainingSec(sessions: LocalSession[]): number {

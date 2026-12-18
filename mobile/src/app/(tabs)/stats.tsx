@@ -2,9 +2,19 @@ import { StyleSheet, View } from 'react-native';
 
 import { BarChart } from '@/components/bar-chart';
 import { Card, Row, Screen, SectionTitle, StatTile, Text } from '@/components/ui';
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, Radius, Spacing } from '@/constants/theme';
 import { formatDuration, formatPercent, formatShortDate } from '@/lib/format';
-import { computeStreak, exerciseTrend, totalTrainingSec, visitTrend, type ExerciseTrend } from '@/lib/stats';
+import { targetLabel } from '@/lib/scoring';
+import {
+  computeStreak,
+  exerciseTrend,
+  sectorStats,
+  totalTrainingSec,
+  visitTrend,
+  weakestSectors,
+  type ExerciseTrend,
+  type SectorStat,
+} from '@/lib/stats';
 import type { BullRoundsExercise, LocalSession, TargetSequenceExercise, VisitSequenceExercise } from '@/lib/types';
 import { allExercises, useProgram } from '@/state/program';
 import { useSessions } from '@/state/sessions';
@@ -37,7 +47,12 @@ export default function StatsScreen() {
         }
         if (exercise.kind === 'target_sequence') {
           return (
-            <SequenceStats key={exercise.id} exercise={exercise} trend={exerciseTrend(sessions, exercise.id, exercise.kind)} />
+            <SequenceStats
+              key={exercise.id}
+              exercise={exercise}
+              sessions={sessions}
+              trend={exerciseTrend(sessions, exercise.id, exercise.kind)}
+            />
           );
         }
         if (exercise.kind === 'visit_sequence') {
@@ -77,7 +92,15 @@ function BullStats({ exercise, trend }: { exercise: BullRoundsExercise; trend: E
   );
 }
 
-function SequenceStats({ exercise, trend }: { exercise: TargetSequenceExercise; trend: ExerciseTrend }) {
+function SequenceStats({
+  exercise,
+  sessions,
+  trend,
+}: {
+  exercise: TargetSequenceExercise;
+  sessions: LocalSession[];
+  trend: ExerciseTrend;
+}) {
   const { maxMisses } = exercise.config;
   return (
     <View style={styles.section}>
@@ -102,8 +125,61 @@ function SequenceStats({ exercise, trend }: { exercise: TargetSequenceExercise; 
           }))}
         />
       </Card>
+      <SectorStats exercise={exercise} sessions={sessions} />
     </View>
   );
+}
+
+/** Every target over all sessions: how often it was hit, and the weakest ones. */
+function SectorStats({ exercise, sessions }: { exercise: TargetSequenceExercise; sessions: LocalSession[] }) {
+  const stats = sectorStats(sessions, exercise);
+  if (!stats.some((s) => s.darts > 0)) return null;
+  const weakest = weakestSectors(stats);
+  const label = (s: SectorStat) => targetLabel(s.target, exercise.config.ring);
+  return (
+    <Card>
+      <View style={styles.sectorHeader}>
+        <Text variant="label">Сектор бүрээр</Text>
+        <Text variant="caption">Онох хувь · оносон/шидсэн сум, бүх бэлтгэлээр</Text>
+      </View>
+      <View style={styles.sectorGrid}>
+        {stats.map((s) => (
+          <View key={s.target} style={[styles.sectorChip, weakest.includes(s) && styles.sectorChipWeak]}>
+            <Text variant="caption" color={Colors.textMuted}>
+              {label(s)}
+            </Text>
+            <Text variant="subheading" color={rateColor(s.hitRate)}>
+              {formatPercent(s.hitRate)}
+            </Text>
+            <Text variant="caption" color={Colors.textFaint}>
+              {s.darts ? `${s.hits}/${s.darts}` : ' '}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {weakest.length ? (
+        <View style={styles.weakest}>
+          <Text variant="label">Хамгийн сул</Text>
+          {weakest.map((s) => (
+            <Row key={s.target} style={styles.weakestRow}>
+              <Text variant="subheading" color={Colors.miss}>
+                {label(s)}
+              </Text>
+              <Text variant="body" color={Colors.textMuted}>
+                {s.darts} сумаас {s.misses} алдсан · {formatPercent(s.hitRate)}
+              </Text>
+            </Row>
+          ))}
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Green from one dart in two, amber from one in four, red below. */
+function rateColor(rate: number | null) {
+  if (rate == null) return Colors.textFaint;
+  return rate >= 0.5 ? Colors.hit : rate >= 0.25 ? Colors.primary : Colors.miss;
 }
 
 function VisitStats({ exercise, sessions }: { exercise: VisitSequenceExercise; sessions: LocalSession[] }) {
@@ -152,4 +228,18 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.xs, marginTop: Spacing.sm },
   section: { gap: Spacing.sm },
   mini: { flex: 1, backgroundColor: Colors.surfaceAlt, borderRadius: 8, padding: Spacing.sm },
+  sectorHeader: { gap: 2 },
+  sectorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  sectorChip: {
+    width: '18.4%',
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surfaceAlt,
+    alignItems: 'center',
+  },
+  sectorChipWeak: { borderColor: Colors.miss, backgroundColor: Colors.missSoft },
+  weakest: { gap: Spacing.xs },
+  weakestRow: { gap: Spacing.sm, alignItems: 'baseline' },
 });

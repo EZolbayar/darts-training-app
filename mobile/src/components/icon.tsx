@@ -36,6 +36,8 @@ const ICONS = {
   flame: { ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' },
   logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
   note: { ios: 'square.and.pencil', android: 'edit_note', web: 'edit_note' },
+  eye: { ios: 'eye', android: 'visibility', web: 'visibility' },
+  eyeOff: { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' },
 } as const satisfies Record<string, SymbolName>;
 
 export type IconName = keyof typeof ICONS;

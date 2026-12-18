@@ -8,6 +8,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60_000, limit: Number(process.env.THROTTLE_LIMIT ?? 120) }],
       getTracker: (req) => (req.user ? `user:${req.user.id}` : `ip:${req.ip}`),
+      errorMessage: 'Хэт олон хүсэлт илгээлээ. Түр хүлээгээд дахин оролдоно уу.',
     }),
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

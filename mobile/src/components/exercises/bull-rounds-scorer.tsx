@@ -23,7 +23,9 @@ export function BullRoundsScorer({
   const last = rounds.at(-1);
   const lastFull = !last || last.length >= config.dartsPerRound;
   const finished = rounds.length >= config.rounds && lastFull;
-  const current = lastFull ? [] : last;
+  // A full round stays on screen, third dart included, until the next dart starts a new one.
+  const shown = last ?? [];
+  const shownHits = shown.filter((d) => d !== 'miss').length;
   const roundNumber = lastFull ? Math.min(rounds.length + 1, config.rounds) : rounds.length;
   const bullseyes = rounds.flat().filter((d) => d === 'inner').length;
 
@@ -61,7 +63,13 @@ export function BullRoundsScorer({
 
       <Card style={styles.currentCard}>
         <Row style={styles.spaceBetween}>
-          <Text variant="label">{finished ? 'Бүх оролдлого дууслаа' : `Оролдлого ${roundNumber}`}</Text>
+          <Text variant="label">
+            {finished
+              ? 'Бүх оролдлого дууслаа'
+              : last && lastFull
+                ? `Оролдлого ${rounds.length}: ${shownHits}/${config.dartsPerRound} оносон`
+                : `Оролдлого ${roundNumber}`}
+          </Text>
           <Pressable onPress={undo} disabled={!last} hitSlop={12} style={styles.undo}>
             <Icon name="undo" size={18} color={last ? Colors.textMuted : Colors.textFaint} />
             <Text variant="label" color={last ? Colors.textMuted : Colors.textFaint}>
@@ -71,15 +79,15 @@ export function BullRoundsScorer({
         </Row>
         <Row gap={Spacing.md} style={styles.slots}>
           {Array.from({ length: config.dartsPerRound }, (_, i) => (
-            <DartSlot key={i} dart={finished ? last?.[i] : current[i]} />
+            <DartSlot key={i} dart={shown[i]} />
           ))}
         </Row>
       </Card>
 
       <Row gap={Spacing.sm}>
-        <ScoreButton label="Алдсан" sub="0" color={Colors.miss} onPress={() => add('miss')} disabled={finished} />
-        <ScoreButton label="25" sub="Гадна bull" color={Colors.hit} outline onPress={() => add('outer')} disabled={finished} />
-        <ScoreButton label="50" sub="Bullseye" color={Colors.hit} onPress={() => add('inner')} disabled={finished} />
+        <ScoreButton label="Алдсан" sub="0" color={Colors.textMuted} outline onPress={() => add('miss')} disabled={finished} />
+        <ScoreButton label="25" sub="Гадна bull" color={Colors.outerBull} onPress={() => add('outer')} disabled={finished} />
+        <ScoreButton label="50" sub="Bullseye" color={Colors.bullseye} onPress={() => add('inner')} disabled={finished} />
       </Row>
 
       {rounds.length > 0 ? (
@@ -99,14 +107,7 @@ export function BullRoundsScorer({
                   </Text>
                   <Row gap={3}>
                     {round.map((d, j) => (
-                      <View
-                        key={j}
-                        style={[
-                          styles.dot,
-                          { backgroundColor: d === 'miss' ? Colors.miss : d === 'inner' ? Colors.hit : Colors.hitSoft },
-                          d === 'outer' && styles.dotOuter,
-                        ]}
-                      />
+                      <View key={j} style={[styles.dot, { backgroundColor: dartColor(d) }]} />
                     ))}
                   </Row>
                 </View>
@@ -123,22 +124,24 @@ function DartSlot({ dart }: { dart?: BullDart }) {
   if (!dart) return <View style={[styles.slot, styles.slotEmpty]} />;
   if (dart === 'miss') {
     return (
-      <View style={[styles.slot, { backgroundColor: Colors.missSoft, borderColor: Colors.miss }]}>
-        <Icon name="close" size={26} color={Colors.miss} />
+      <View style={[styles.slot, { backgroundColor: Colors.surfaceAlt, borderColor: Colors.border }]}>
+        <Icon name="close" size={26} color={Colors.textMuted} />
       </View>
     );
   }
+  const color = dartColor(dart);
   return (
-    <View
-      style={[
-        styles.slot,
-        { borderColor: Colors.hit, backgroundColor: dart === 'inner' ? Colors.hit : Colors.hitSoft },
-      ]}>
-      <Text variant="heading" color={dart === 'inner' ? '#FFFFFF' : Colors.hit}>
+    <View style={[styles.slot, { borderColor: color, backgroundColor: color }]}>
+      <Text variant="heading" color="#FFFFFF">
         {dart === 'inner' ? '50' : '25'}
       </Text>
     </View>
   );
+}
+
+/** Bullseye red, outer bull green, a miss without colour. */
+function dartColor(dart: BullDart) {
+  return dart === 'inner' ? Colors.bullseye : dart === 'outer' ? Colors.outerBull : Colors.border;
 }
 
 export function ScoreButton({
@@ -222,5 +225,4 @@ const styles = StyleSheet.create({
   roundChipMet: { borderColor: Colors.hit },
   roundNumber: { fontWeight: '700' },
   dot: { width: 9, height: 9, borderRadius: 5 },
-  dotOuter: { borderWidth: 1.5, borderColor: Colors.hit },
 });
