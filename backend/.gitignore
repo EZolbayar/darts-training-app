@@ -5,12 +5,8 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Local SQLite database and dev data (see .env.example for DATABASE_URL)
+# Local dev data (e.g. a PGlite data dir: DATABASE_URL=pglite:data/pglite)
 data/
-*.db
-*.db-journal
-*.db-wal
-*.db-shm
 
 # Environment: secrets stay local; .env.example is committed
 .env

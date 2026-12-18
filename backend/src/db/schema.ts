@@ -1,12 +1,11 @@
-import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
-const createdAt = () =>
-  integer('created_at', { mode: 'timestamp_ms' })
-    .notNull()
-    .default(sql`(unixepoch() * 1000)`);
+/** Every time is a `timestamptz`: stored in UTC, read back as a `Date`. */
+const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
-export const users = sqliteTable('users', {
+const createdAt = () => timestamptz('created_at').notNull().defaultNow();
+
+export const users = pgTable('users', {
   id: text().primaryKey(),
   email: text().notNull().unique(),
   name: text(),
@@ -14,7 +13,7 @@ export const users = sqliteTable('users', {
   createdAt: createdAt(),
 });
 
-export const trainingSessions = sqliteTable(
+export const trainingSessions = pgTable(
   'training_sessions',
   {
     id: text().primaryKey(),
@@ -24,8 +23,8 @@ export const trainingSessions = sqliteTable(
     /** Generated on the device: makes uploads idempotent when the app retries a sync. */
     clientId: text('client_id').notNull(),
     programId: text('program_id').notNull(),
-    startedAt: integer('started_at', { mode: 'timestamp_ms' }).notNull(),
-    finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+    startedAt: timestamptz('started_at').notNull(),
+    finishedAt: timestamptz('finished_at'),
     reflection: text(),
     createdAt: createdAt(),
   },
@@ -35,7 +34,7 @@ export const trainingSessions = sqliteTable(
   ],
 );
 
-export const exerciseResults = sqliteTable(
+export const exerciseResults = pgTable(
   'exercise_results',
   {
     id: text().primaryKey(),
@@ -48,10 +47,10 @@ export const exerciseResults = sqliteTable(
     dartsThrown: integer('darts_thrown').notNull().default(0),
     hits: integer().notNull().default(0),
     misses: integer().notNull().default(0),
-    completed: integer({ mode: 'boolean' }).notNull().default(false),
-    goalMet: integer('goal_met', { mode: 'boolean' }).notNull().default(false),
+    completed: boolean().notNull().default(false),
+    goalMet: boolean('goal_met').notNull().default(false),
     durationSec: integer('duration_sec'),
-    details: text({ mode: 'json' }).notNull(),
+    details: jsonb().notNull(),
   },
   (t) => [index('exercise_results_session_idx').on(t.sessionId, t.position)],
 );

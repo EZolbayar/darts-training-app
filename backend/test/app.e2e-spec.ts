@@ -1,14 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { PasswordHasher } from '@nestjs/authentication';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
-const dir = mkdtempSync(join(tmpdir(), 'darts-e2e-'));
-process.env.DATABASE_URL = `file:${join(dir, 'test.db').replaceAll('\\', '/')}`;
+// PostgreSQL in-process (PGlite), in memory: a fresh database per run, no server needed.
+process.env.DATABASE_URL = 'pglite:memory';
 process.env.JWT_SECRET = 'e2e-secret-that-is-at-least-32-bytes-long!!';
 
 const { AppModule } = await import('../src/app.module.js');
@@ -65,11 +62,6 @@ describe('Darts training API (e2e)', () => {
 
   afterAll(async () => {
     await app?.close();
-    try {
-      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    } catch {
-      // Windows can hold the SQLite file a little longer; it's in the OS temp folder.
-    }
   });
 
   it('serves the program without signing in', async () => {

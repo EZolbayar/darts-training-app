@@ -17,7 +17,7 @@ import { StatsModule } from './stats/stats.module.js';
     DrizzleModule.forRootAsync({
       inject: [ConfigService],
       useFactory: async (config: ConfigService<Env, true>) => ({
-        db: await createDatabase(config.get('DATABASE_URL'), config.get('DATABASE_AUTH_TOKEN')),
+        db: await createDatabase(config.get('DATABASE_URL')),
       }),
     }),
     AuthenticationModule.forRootAsync({

@@ -4,7 +4,7 @@
 
 ```
 darts-training-app/
-├── backend/   NestJS 12 REST API (Drizzle + SQLite/libSQL, JWT нэвтрэлт)
+├── backend/   NestJS 12 REST API (Drizzle + PostgreSQL, JWT нэвтрэлт)
 └── mobile/    Expo SDK 58 / React Native апп (Expo Router, EAS Build)
 ```
 
@@ -24,6 +24,7 @@ darts-training-app/
 ## Шаардлага
 
 - Node.js 22 LTS эсвэл 24 LTS (Node 23 дээр Metro "unsupported engine" анхааруулга өгдөг)
+- PostgreSQL сервер (локал эсвэл hosted)
 - Утсан дээр туршихад: [Expo Go](https://expo.dev/go) эсвэл development build
 - EAS Build-д: [expo.dev](https://expo.dev) бүртгэл
 
@@ -32,13 +33,14 @@ darts-training-app/
 ```powershell
 cd backend
 npm install
-copy .env.example .env   # JWT_SECRET-д 32+ тэмдэгттэй нууц үг оруулна
+copy .env.example .env   # JWT_SECRET-д 32+ тэмдэгттэй нууц үг, DATABASE_URL-д darts role-ийн нууц үг оруулна
+npm run db:create        # DATABASE_URL дахь role, database-ийг үүсгэнэ ("postgres" хэрэглэгчийн нууц үгийг асууна)
 npm run start:dev
 ```
 
 - API: `http://localhost:3000`, Swagger баримт: `http://localhost:3000/docs`
-- SQLite файл `backend/data/app.db` эхний ажиллуулалтад үүснэ; migration автоматаар ажиллана.
-- Тест: `npm test` (оноо тооцох логик), `npm run test:e2e` (API бүхэлдээ)
+- Өгөгдөл `DATABASE_URL`-д заасан PostgreSQL-д хадгалагдана; migration (`backend/drizzle/`) асах үед автоматаар ажиллана. Hosted сервер ихэвчлэн `?sslmode=require` шаарддаг.
+- Тест: `npm test` (оноо тооцох логик), `npm run test:e2e` (API бүхэлдээ, санах ойд ажилладаг PostgreSQL буюу PGlite дээр: сервер шаардахгүй)
 
 ### API
 

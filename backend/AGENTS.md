@@ -33,7 +33,7 @@ When a task says how to test, follow it. When it says nothing, cover the behavio
 
 ## This project
 
-- Data: `@nestjs/drizzle` with libSQL/SQLite (`src/db`). Migrations live in `drizzle/` and run at startup; after a schema change run `npm run db:generate -- --name=<change>`.
+- Data: `@nestjs/drizzle` with PostgreSQL through node-postgres (`src/db`); `DATABASE_URL` in `.env`, and `npm run db:create` makes its role and database on a local server. Migrations live in `drizzle/` and run at startup; after a schema change run `npm run db:generate -- --name=<change>`. The e2e test runs on PGlite (`DATABASE_URL=pglite:memory`), so it needs no server.
 - Auth: `@nestjs/authentication` with bearer JWTs (`src/auth`), `refreshToken: false`. Every route needs a token unless marked `@Public()`.
 - Validation: Zod schemas with `@Body({ schema })` / `@Query({ schema })`.
 - The training program content is in `src/program/program.data.ts`; the mobile app bundles a copy in `mobile/src/data/program.ts`.
