@@ -72,7 +72,7 @@ describe('Darts training API (e2e)', () => {
 
   it('lists every program', async () => {
     const res = await request(app.getHttpServer()).get('/programs').expect(200);
-    expect(res.body.map((p: { id: string }) => p.id)).toEqual(['basic-v1', 'checkout-v1']);
+    expect(res.body.map((p: { id: string }) => p.id)).toEqual(['basic-v1', 'checkout-v1', 'doubles80-v1']);
   });
 
   it('registers, rejects a duplicate email, and signs in', async () => {
@@ -172,6 +172,39 @@ describe('Darts training API (e2e)', () => {
       results: [{ ...result, details: { finish: 70, visits: [1] } }],
     };
     await request(app.getHttpServer()).post('/sessions').auth(token, { type: 'bearer' }).send(oneDart).expect(400);
+
+    await request(app.getHttpServer())
+      .delete(`/sessions/${created.body.id}`)
+      .auth(token, { type: 'bearer' })
+      .expect(204);
+  });
+
+  it('scores doubles after 80 on picked doubles and rejects a double picked twice', async () => {
+    const result = {
+      kind: 'setup_doubles',
+      exerciseId: 'doubles-80',
+      // D16: 80 then a hit. D8: short of 80, then 80 and a miss.
+      details: { targets: [16, 8], darts: ['T', 'S', 'H', 'S', 'O', 'S', 'T', 'M'] },
+    };
+    const body = {
+      clientId: randomUUID(),
+      programId: 'doubles80-v1',
+      startedAt: '2026-11-29T10:00:00.000Z',
+      results: [result],
+    };
+    const created = await request(app.getHttpServer())
+      .post('/sessions')
+      .auth(token, { type: 'bearer' })
+      .send(body)
+      .expect(201);
+    expect(created.body.results[0]).toMatchObject({ dartsThrown: 8, hits: 1, misses: 2, completed: false });
+
+    const twice = {
+      ...body,
+      clientId: randomUUID(),
+      results: [{ ...result, details: { targets: [16, 16], darts: [] } }],
+    };
+    await request(app.getHttpServer()).post('/sessions').auth(token, { type: 'bearer' }).send(twice).expect(400);
 
     await request(app.getHttpServer())
       .delete(`/sessions/${created.body.id}`)

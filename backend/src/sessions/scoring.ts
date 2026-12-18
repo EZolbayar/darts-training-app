@@ -197,3 +197,53 @@ export function scoreCheckout(details: CheckoutDetails, config: CheckoutExercise
   const completed = index === targets.length;
   return { dartsThrown: darts, hits: checkouts, misses: failed, completed, goalMet: completed };
 }
+
+/** T: treble 20, S: single 20, O: anything else (the two setup darts); H, M: the double hit or missed. */
+export type SetupDart = 'T' | 'S' | 'O' | 'H' | 'M';
+
+export interface SetupDoublesDetails {
+  /** The doubles the player picked, in order. */
+  targets: number[];
+  darts: SetupDart[];
+}
+
+/** The two setup darts make 80: one treble 20 and one single 20. */
+export const makesEighty = (a: SetupDart, b: SetupDart) => (a === 'T' && b === 'S') || (a === 'S' && b === 'T');
+
+/**
+ * Replays the visits: two setup darts, then, only when they made 80, one dart at the double in
+ * play. A hit moves on to the next double; a missed double or a setup short of 80 repeats it.
+ * Hits are doubles hit, misses visits that did not move on.
+ */
+export function scoreSetupDoubles(details: SetupDoublesDetails): ResultSummary {
+  const { targets, darts } = details;
+  if (new Set(targets).size !== targets.length) throw new ScoringError('Each double may be picked once');
+  let index = 0;
+  let setup: SetupDart[] = [];
+  let hits = 0;
+  let misses = 0;
+  darts.forEach((dart, i) => {
+    if (index >= targets.length) throw new ScoringError(`Dart ${i + 1} comes after the last double`);
+    const atDouble = setup.length === 2;
+    if (atDouble !== (dart === 'H' || dart === 'M')) {
+      throw new ScoringError(`Dart ${i + 1} is ${dart}; expected ${atDouble ? 'H or M' : 'T, S or O'}`);
+    }
+    if (!atDouble) {
+      setup.push(dart);
+      if (setup.length === 2 && !makesEighty(setup[0], setup[1])) {
+        misses++;
+        setup = [];
+      }
+      return;
+    }
+    setup = [];
+    if (dart === 'H') {
+      hits++;
+      index++;
+    } else {
+      misses++;
+    }
+  });
+  const completed = index === targets.length;
+  return { dartsThrown: darts.length, hits, misses, completed, goalMet: completed };
+}

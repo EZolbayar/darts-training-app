@@ -1,4 +1,5 @@
 import { replayCheckout } from '@/lib/checkout';
+import { replaySetupDoubles } from '@/lib/setup-doubles';
 import type {
   BullDart,
   BullRoundsExercise,
@@ -165,6 +166,13 @@ export function summarize(exercise: Exercise, input: ResultInput): ResultSummary
       input.details.visits,
       exercise.config,
       input.details.finish,
+    );
+    return { dartsThrown, hits, misses, completed, goalMet };
+  }
+  if (input.kind === 'setup_doubles' && exercise.kind === 'setup_doubles') {
+    const { dartsThrown, hits, misses, completed, goalMet } = replaySetupDoubles(
+      input.details.darts,
+      input.details.targets,
     );
     return { dartsThrown, hits, misses, completed, goalMet };
   }

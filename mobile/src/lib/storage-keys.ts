@@ -9,4 +9,6 @@ export const Keys = {
   missLimits: 'missLimits.v1',
   /** The last checkout total picked per exercise id. */
   checkoutFinish: 'checkoutFinish.v1',
+  /** The doubles last picked per exercise id. */
+  doubleTargets: 'doubleTargets.v1',
 } as const;

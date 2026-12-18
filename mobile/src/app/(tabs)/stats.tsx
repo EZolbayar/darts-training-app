@@ -11,6 +11,7 @@ import {
   exerciseTrend,
   hardestTotals,
   sectorStats,
+  setupDoublesStats,
   totalStats,
   totalTrainingSec,
   visitTrend,
@@ -22,6 +23,7 @@ import type {
   BullRoundsExercise,
   CheckoutExercise,
   LocalSession,
+  SetupDoublesExercise,
   TargetSequenceExercise,
   VisitSequenceExercise,
 } from '@/lib/types';
@@ -66,6 +68,9 @@ export default function StatsScreen() {
         }
         if (exercise.kind === 'visit_sequence') {
           return <VisitStats key={exercise.id} exercise={exercise} sessions={sessions} />;
+        }
+        if (exercise.kind === 'setup_doubles') {
+          return <SetupDoublesStats key={exercise.id} exercise={exercise} sessions={sessions} />;
         }
         if (exercise.kind === 'checkout') {
           return <CheckoutStats key={exercise.id} exercise={exercise} sessions={sessions} />;
@@ -292,6 +297,84 @@ function CheckoutStats({ exercise, sessions }: { exercise: CheckoutExercise; ses
                   </Text>
                   <Text variant="body" color={Colors.textMuted}>
                     {t.visits} оролдлогоос {t.checkouts} дуусгасан · {formatPercent(t.rate)}
+                  </Text>
+                </Row>
+              ))}
+            </View>
+          ) : null}
+        </Card>
+      ) : null}
+    </View>
+  );
+}
+
+function SetupDoublesStats({ exercise, sessions }: { exercise: SetupDoublesExercise; sessions: LocalSession[] }) {
+  const summary = setupDoublesStats(sessions, exercise);
+  const pct = (part: number, whole: number) => formatPercent(whole ? part / whole : null);
+  const thrownAt = summary.doubles.filter((d) => d.attempts > 0);
+  const weakest = thrownAt
+    .filter((d) => d.attempts > d.hits)
+    .sort((a, b) => a.rate! - b.rate! || b.attempts - a.attempts)
+    .slice(0, 3);
+  return (
+    <View style={styles.section}>
+      <SectionTitle title={exercise.title} />
+      <Card>
+        <Row gap={Spacing.sm}>
+          <Mini label="80 авах" value={pct(summary.setups, summary.setupVisits)} />
+          <Mini
+            label="Зах онолт"
+            value={pct(
+              summary.doubles.reduce((n, d) => n + d.hits, 0),
+              summary.doubles.reduce((n, d) => n + d.attempts, 0),
+            )}
+          />
+          <Mini label="T20 онолт" value={pct(summary.trebles, summary.setupDarts)} />
+          <Mini label="Дуусгасан" value={`${summary.completed}/${summary.sessions}`} />
+        </Row>
+        <Text variant="caption">Зах онолт %, 80-ын дараа (бэлтгэл бүрээр)</Text>
+        <BarChart
+          max={100}
+          bars={summary.points.map((p) => ({
+            key: p.sessionId,
+            value: p.doubleAttempts ? Math.round((p.doubleHits / p.doubleAttempts) * 100) : 0,
+            label: formatShortDate(p.date),
+            detail: `${formatShortDate(p.date)} · зах ${p.doubleHits}/${p.doubleAttempts}, 80 ${p.setups}/${p.setupVisits}, давсан ${p.cleared}/${p.total}`,
+            goalMet: p.completed,
+          }))}
+        />
+      </Card>
+      {thrownAt.length ? (
+        <Card>
+          <View style={styles.sectorHeader}>
+            <Text variant="label">Зах бүрээр</Text>
+            <Text variant="caption">Онох хувь · оносон/шидсэн, 80-ын дараа, бүх бэлтгэлээр</Text>
+          </View>
+          <View style={styles.sectorGrid}>
+            {summary.doubles.map((d) => (
+              <View key={d.target} style={[styles.sectorChip, weakest.includes(d) && styles.sectorChipWeak]}>
+                <Text variant="caption" color={Colors.textMuted}>
+                  D{d.target}
+                </Text>
+                <Text variant="subheading" color={rateColor(d.rate)}>
+                  {formatPercent(d.rate)}
+                </Text>
+                <Text variant="caption" color={Colors.textFaint}>
+                  {d.attempts ? `${d.hits}/${d.attempts}` : ' '}
+                </Text>
+              </View>
+            ))}
+          </View>
+          {weakest.length ? (
+            <View style={styles.weakest}>
+              <Text variant="label">Хамгийн сул</Text>
+              {weakest.map((d) => (
+                <Row key={d.target} style={styles.weakestRow}>
+                  <Text variant="subheading" color={Colors.miss}>
+                    D{d.target}
+                  </Text>
+                  <Text variant="body" color={Colors.textMuted}>
+                    {d.attempts} сумаас {d.attempts - d.hits} алдсан · {formatPercent(d.rate)}
                   </Text>
                 </Row>
               ))}

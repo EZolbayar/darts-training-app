@@ -5,6 +5,7 @@ import {
   ScoringError,
   scoreBullRounds,
   scoreCheckout,
+  scoreSetupDoubles,
   scoreTargetSequence,
   scoreVisitSequence,
   type ResultSummary,
@@ -92,6 +93,9 @@ function summarize(exercise: Exercise, input: ExerciseResultInput): ResultSummar
   }
   if (input.kind === 'checkout' && exercise.kind === 'checkout') {
     return scoreCheckout(input.details, exercise.config);
+  }
+  if (input.kind === 'setup_doubles' && exercise.kind === 'setup_doubles') {
+    return scoreSetupDoubles(input.details);
   }
   const completed = input.kind === 'routine' ? input.details.completed : true;
   return { dartsThrown: 0, hits: 0, misses: 0, completed, goalMet: completed };

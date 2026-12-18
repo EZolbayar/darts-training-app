@@ -11,6 +11,8 @@ import {
   ScoringError,
   scoreBullRounds,
   scoreCheckout,
+  scoreSetupDoubles,
+  type SetupDart,
   scoreTargetSequence,
   scoreVisitSequence,
   type BullDart,
@@ -151,5 +153,40 @@ describe('scoreCheckout', () => {
     expect(() => scoreCheckout({ finish: 61, visits: [2, 0] }, checkout.config)).toThrow('after the last checkout');
     expect(() => scoreCheckout({ finish: 60, visits: [] }, checkout.config)).toThrow('between 61 and 170');
     expect(() => scoreCheckout({ finish: 171, visits: [] }, checkout.config)).toThrow(ScoringError);
+  });
+});
+
+describe('scoreSetupDoubles', () => {
+  /** A visit that makes 80 (T20 then 20), then the double: hit or missed. */
+  const at = (hit: boolean): SetupDart[] => ['T', 'S', hit ? 'H' : 'M'];
+
+  it('moves on after 80 and a hit double, in either order of treble and single', () => {
+    const darts: SetupDart[] = [...at(true), 'S', 'T', 'H'];
+    expect(scoreSetupDoubles({ targets: [16, 8], darts })).toEqual({
+      dartsThrown: 6,
+      hits: 2,
+      misses: 0,
+      completed: true,
+      goalMet: true,
+    });
+  });
+
+  it('repeats the double after a missed double or a setup that is not 80', () => {
+    // A miss at the double; T20 T20 (120); 20 and something else; then a hit.
+    const darts: SetupDart[] = [...at(false), 'T', 'T', 'S', 'O', ...at(true)];
+    expect(scoreSetupDoubles({ targets: [1, 2], darts })).toEqual({
+      dartsThrown: 10,
+      hits: 1,
+      misses: 3,
+      completed: false,
+      goalMet: false,
+    });
+  });
+
+  it('rejects a double dart without 80, a setup dart in its place and darts after the last double', () => {
+    expect(() => scoreSetupDoubles({ targets: [1], darts: ['T', 'O', 'H'] })).toThrow('Dart 3 is H');
+    expect(() => scoreSetupDoubles({ targets: [1], darts: ['T', 'S', 'S'] })).toThrow('expected H or M');
+    expect(() => scoreSetupDoubles({ targets: [1], darts: [...at(true), 'T'] })).toThrow('after the last double');
+    expect(() => scoreSetupDoubles({ targets: [1, 1], darts: [] })).toThrow(ScoringError);
   });
 });

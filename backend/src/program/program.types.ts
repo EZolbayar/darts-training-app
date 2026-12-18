@@ -1,4 +1,11 @@
-export type ExerciseKind = 'routine' | 'bull_rounds' | 'target_sequence' | 'visit_sequence' | 'checkout' | 'reflection';
+export type ExerciseKind =
+  | 'routine'
+  | 'bull_rounds'
+  | 'target_sequence'
+  | 'visit_sequence'
+  | 'checkout'
+  | 'setup_doubles'
+  | 'reflection';
 
 interface ExerciseBase {
   id: string;
@@ -71,6 +78,20 @@ export interface CheckoutExercise extends ExerciseBase {
   };
 }
 
+/**
+ * Doubles after a setup: two darts at 20 that make 80 (one treble, one single), then the third
+ * dart at the double in play. A hit moves on to the next double; a missed double, or a setup
+ * that did not make 80, repeats it. The player picks the doubles before the first dart.
+ */
+export interface SetupDoublesExercise extends ExerciseBase {
+  kind: 'setup_doubles';
+  config: {
+    setupScore: number;
+    /** The doubles in order unless the player picks others. */
+    targets: number[];
+  };
+}
+
 /** End-of-session review: what went worst today, notes for next time. */
 export interface ReflectionExercise extends ExerciseBase {
   kind: 'reflection';
@@ -82,6 +103,7 @@ export type Exercise =
   | TargetSequenceExercise
   | VisitSequenceExercise
   | CheckoutExercise
+  | SetupDoublesExercise
   | ReflectionExercise;
 
 export interface Stage {

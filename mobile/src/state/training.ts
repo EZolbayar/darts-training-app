@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 
 import { Keys, readJson, removeKey, writeJson } from '@/lib/storage';
-import type { CheckoutExercise, ResultInput, VisitSequenceExercise } from '@/lib/types';
+import type { CheckoutExercise, ResultInput, SetupDoublesExercise, VisitSequenceExercise } from '@/lib/types';
 
 /** A training in progress, saved after every dart so closing the app loses nothing. */
 export interface ActiveTraining {
@@ -60,4 +60,19 @@ export function preferredCheckoutFinish(exercise: CheckoutExercise): number {
 
 export function rememberCheckoutFinish(exerciseId: string, finish: number): void {
   writeJson(Keys.checkoutFinish, { ...readJson<Record<string, number>>(Keys.checkoutFinish), [exerciseId]: finish });
+}
+
+/** The doubles the player picked last time for this exercise, else the program's order. */
+export function preferredDoubleTargets(exercise: SetupDoublesExercise): number[] {
+  const saved = readJson<Record<string, number[]>>(Keys.doubleTargets)?.[exercise.id];
+  const valid =
+    Array.isArray(saved) &&
+    saved.length > 0 &&
+    new Set(saved).size === saved.length &&
+    saved.every((n) => Number.isInteger(n) && n >= 1 && n <= 20);
+  return valid ? saved : exercise.config.targets;
+}
+
+export function rememberDoubleTargets(exerciseId: string, targets: number[]): void {
+  writeJson(Keys.doubleTargets, { ...readJson<Record<string, number[]>>(Keys.doubleTargets), [exerciseId]: targets });
 }

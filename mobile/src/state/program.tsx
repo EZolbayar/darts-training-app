@@ -11,6 +11,7 @@ const KNOWN_KINDS = new Set<Exercise['kind']>([
   'target_sequence',
   'visit_sequence',
   'checkout',
+  'setup_doubles',
   'reflection',
 ]);
 

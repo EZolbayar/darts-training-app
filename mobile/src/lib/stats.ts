@@ -1,10 +1,12 @@
 import { replayCheckout, type TargetTally } from '@/lib/checkout';
 import { dayKey } from '@/lib/format';
+import { doubleAttempts, replaySetupDoubles, type DoubleTally } from '@/lib/setup-doubles';
 import { replayVisits } from '@/lib/scoring';
 import type {
   CheckoutExercise,
   ExerciseKind,
   LocalSession,
+  SetupDoublesExercise,
   SessionResult,
   TargetSequenceExercise,
   VisitSequenceExercise,
@@ -250,6 +252,78 @@ export function hardestTotals(stats: TotalStat[], count = 3): TotalStat[] {
     .filter((t) => t.visits > t.checkouts)
     .sort((a, b) => a.rate - b.rate || b.visits - a.visits)
     .slice(0, count);
+}
+
+export interface SetupDoublesPoint {
+  sessionId: string;
+  date: string;
+  cleared: number;
+  total: number;
+  setups: number;
+  setupVisits: number;
+  doubleHits: number;
+  doubleAttempts: number;
+  completed: boolean;
+}
+
+export interface SetupDoublesSummary {
+  /** Oldest first, at most `limit`. */
+  points: SetupDoublesPoint[];
+  sessions: number;
+  completed: number;
+  setups: number;
+  setupVisits: number;
+  setupDarts: number;
+  trebles: number;
+  /** Every double, D1 to D20, over all sessions. */
+  doubles: (DoubleTally & { target: number; rate: number | null })[];
+}
+
+/** Doubles-after-80 results over every session: setups, trebles, and each double's record. */
+export function setupDoublesStats(
+  sessions: LocalSession[],
+  exercise: SetupDoublesExercise,
+  limit = 12,
+): SetupDoublesSummary {
+  const points: SetupDoublesPoint[] = [];
+  const tally: Record<number, DoubleTally> = {};
+  const sum = { setups: 0, setupVisits: 0, setupDarts: 0, trebles: 0 };
+  for (const session of sessions) {
+    const result = session.results.find((r) => r.exerciseId === exercise.id);
+    if (result?.kind !== 'setup_doubles' || result.dartsThrown === 0) continue;
+    const progress = replaySetupDoubles(result.details.darts, result.details.targets);
+    const doubles = doubleAttempts(progress);
+    points.push({
+      sessionId: session.clientId,
+      date: session.startedAt,
+      cleared: progress.index,
+      total: progress.targets.length,
+      setups: progress.setups,
+      setupVisits: progress.setupVisits,
+      doubleHits: doubles.hits,
+      doubleAttempts: doubles.attempts,
+      completed: progress.completed,
+    });
+    sum.setups += progress.setups;
+    sum.setupVisits += progress.setupVisits;
+    sum.setupDarts += progress.setupDarts;
+    sum.trebles += progress.trebles;
+    for (const [n, t] of Object.entries(progress.tally)) {
+      const d = (tally[Number(n)] ??= { attempts: 0, hits: 0 });
+      d.attempts += t.attempts;
+      d.hits += t.hits;
+    }
+  }
+  return {
+    points: points.slice(0, limit).reverse(),
+    sessions: points.length,
+    completed: points.filter((p) => p.completed).length,
+    ...sum,
+    doubles: Array.from({ length: 20 }, (_, i) => {
+      const t = tally[i + 1] ?? { attempts: 0, hits: 0 };
+      return { target: i + 1, ...t, rate: t.attempts ? t.hits / t.attempts : null };
+    }),
+  };
 }
 
 export function totalTrainingSec(sessions: LocalSession[]): number {

@@ -159,8 +159,38 @@ export const CHECKOUT_PROGRAM: TrainingProgram = {
   ],
 };
 
+/** Doubles around the board, each thrown after a setup of 80 (T20 and 20). */
+export const SETUP_DOUBLES_PROGRAM: TrainingProgram = {
+  id: 'doubles80-v1',
+  version: 1,
+  title: '80 суурьтай зах тойрох',
+  description: 'Эхний 2 сумаар 80 (T20 + 20) аваад 3 дахь сумаар захаа онох. 1-20 дарааллаар эсвэл өөрийн сонгосон захуудаар.',
+  totalMinutes: 30,
+  stages: [
+    {
+      id: 'doubles80',
+      order: 1,
+      title: 'Зах',
+      subtitle: '80 + зах',
+      durationMin: 30,
+      exercises: [
+        {
+          id: 'doubles-80',
+          kind: 'setup_doubles',
+          title: '80 + зах тойрох',
+          durationSec: 1800,
+          description:
+            'Оролдлого бүрт эхний 2 сумаар 80 авна: нэг нь заавал T20, нөгөө нь 20. 80 авсан бол 3 дахь сумаа ээлжийн зах руу шиднэ. Зах оносон бол дараагийн зах руу шилжиж, дахиад 80 авч байж түүнийг шиднэ. 80 болоогүй эсвэл зах алдсан бол тэр захаа дахин оролдоно.',
+          goal: 'Сонгосон бүх захаа 80-ын дараа онох.',
+          config: { setupScore: 80, targets: oneToTwenty },
+        },
+      ],
+    },
+  ],
+};
+
 /** Every program, in the order the app lists them. */
-export const BUNDLED_PROGRAMS: TrainingProgram[] = [BASIC_PROGRAM, CHECKOUT_PROGRAM];
+export const BUNDLED_PROGRAMS: TrainingProgram[] = [BASIC_PROGRAM, CHECKOUT_PROGRAM, SETUP_DOUBLES_PROGRAM];
 
 export const PROGRAMS: Record<string, TrainingProgram> = Object.fromEntries(BUNDLED_PROGRAMS.map((p) => [p.id, p]));
 

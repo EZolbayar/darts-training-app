@@ -8,6 +8,7 @@ import { Colors, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { replayCheckout } from '@/lib/checkout';
 import { formatDateTime, formatDuration, formatPercent } from '@/lib/format';
 import { replayVisits } from '@/lib/scoring';
+import { doubleAttempts, replaySetupDoubles } from '@/lib/setup-doubles';
 import type { Exercise, SessionResult } from '@/lib/types';
 import { useAuth } from '@/state/auth';
 import { findAnyExercise, findProgram, usePrograms } from '@/state/program';
@@ -81,6 +82,23 @@ function CheckoutMetrics({ result, exercise }: { result: SessionResult; exercise
   );
 }
 
+/** Doubles passed, setups that made 80, and doubles hit after them. */
+function SetupDoublesMetrics({ result }: { result: SessionResult }) {
+  if (result.kind !== 'setup_doubles') return null;
+  const progress = replaySetupDoubles(result.details.darts, result.details.targets);
+  const doubles = doubleAttempts(progress);
+  return (
+    <Row gap={Spacing.sm} style={styles.metrics}>
+      <Metric label="Давсан" value={`${progress.index}/${progress.targets.length}`} />
+      <Metric
+        label="80 авсан"
+        value={formatPercent(progress.setupVisits ? progress.setups / progress.setupVisits : null)}
+      />
+      <Metric label="Зах онолт" value={formatPercent(doubles.attempts ? doubles.hits / doubles.attempts : null)} />
+    </Row>
+  );
+}
+
 function SessionRow({ session }: { session: StoredSession }) {
   const programs = usePrograms();
   const program = findProgram(programs, session.programId);
@@ -89,6 +107,7 @@ function SessionRow({ session }: { session: StoredSession }) {
   const scored = session.results.filter((r) => r.dartsThrown > 0);
   const single = session.results.length === 1 ? findAnyExercise(programs, session.results[0].exerciseId) : undefined;
   const checkout = session.results.find((r) => r.kind === 'checkout');
+  const setupDoubles = session.results.find((r) => r.kind === 'setup_doubles');
 
   return (
     <Pressable
@@ -107,7 +126,9 @@ function SessionRow({ session }: { session: StoredSession }) {
         {durationSec > 0 ? ` · ${formatDuration(durationSec)}` : ''}
         {scored.length ? ` · зорилго ${scored.filter((r) => r.goalMet).length}/${scored.length}` : ''}
       </Text>
-      {checkout ? (
+      {setupDoubles ? (
+        <SetupDoublesMetrics result={setupDoubles} />
+      ) : checkout ? (
         <CheckoutMetrics result={checkout} exercise={findAnyExercise(programs, checkout.exerciseId)} />
       ) : scored.length ? (
         <Row gap={Spacing.sm} style={styles.metrics}>

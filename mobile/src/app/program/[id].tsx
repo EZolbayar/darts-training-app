@@ -14,6 +14,7 @@ const KIND_ICON: Record<Exercise['kind'], IconName> = {
   target_sequence: 'target',
   visit_sequence: 'target',
   checkout: 'flame',
+  setup_doubles: 'target',
   reflection: 'mind',
 };
 

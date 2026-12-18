@@ -40,6 +40,20 @@ const resultSchema = z.discriminatedUnion('kind', [
     details: z.object({ finish: z.int().min(2).max(170), visits: z.array(z.int().min(0).max(10)).max(2000) }),
   }),
   z.object({
+    kind: z.literal('setup_doubles'),
+    exerciseId,
+    durationSec,
+    details: z.object({
+      targets: z
+        .array(z.int().min(1).max(20))
+        .min(1)
+        .max(20)
+        .refine((t) => new Set(t).size === t.length, 'Each double may be picked once'),
+      // T: treble 20, S: single 20, O: anything else; then at the double H: hit, M: miss.
+      darts: z.array(z.enum(['T', 'S', 'O', 'H', 'M'])).max(5000),
+    }),
+  }),
+  z.object({
     kind: z.literal('reflection'),
     exerciseId,
     durationSec,

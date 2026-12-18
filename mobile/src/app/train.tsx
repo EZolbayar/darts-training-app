@@ -8,6 +8,7 @@ import { BullRoundsScorer } from '@/components/exercises/bull-rounds-scorer';
 import { CheckoutScorer } from '@/components/exercises/checkout-scorer';
 import { ReflectionStep, type TitledResult } from '@/components/exercises/reflection-step';
 import { RoutineStep } from '@/components/exercises/routine-step';
+import { SetupDoublesScorer } from '@/components/exercises/setup-doubles-scorer';
 import { TargetSequenceScorer } from '@/components/exercises/target-sequence-scorer';
 import { VisitSequenceScorer } from '@/components/exercises/visit-sequence-scorer';
 import { Icon } from '@/components/icon';
@@ -23,12 +24,19 @@ import {
   loadActiveTraining,
   newTraining,
   preferredCheckoutFinish,
+  preferredDoubleTargets,
   preferredMissLimit,
   saveActiveTraining,
   type ActiveTraining,
 } from '@/state/training';
 
-const SCORED = new Set<Exercise['kind']>(['bull_rounds', 'target_sequence', 'visit_sequence', 'checkout']);
+const SCORED = new Set<Exercise['kind']>([
+  'bull_rounds',
+  'target_sequence',
+  'visit_sequence',
+  'checkout',
+  'setup_doubles',
+]);
 
 // Read the clock outside render: these only run from event handlers.
 const nowMs = () => Date.now();
@@ -228,6 +236,14 @@ export default function TrainScreen() {
               finish={result?.kind === 'checkout' ? result.details.finish : preferredCheckoutFinish(exercise)}
               visits={result?.kind === 'checkout' ? (result.details.visits ?? []) : []}
               onChange={(details) => setResult({ kind: 'checkout', exerciseId: exercise.id, details })}
+            />
+          ) : null}
+          {exercise?.kind === 'setup_doubles' ? (
+            <SetupDoublesScorer
+              exercise={exercise}
+              targets={result?.kind === 'setup_doubles' ? result.details.targets : preferredDoubleTargets(exercise)}
+              darts={result?.kind === 'setup_doubles' ? result.details.darts : []}
+              onChange={(details) => setResult({ kind: 'setup_doubles', exerciseId: exercise.id, details })}
             />
           ) : null}
           {exercise?.kind === 'reflection' ? (

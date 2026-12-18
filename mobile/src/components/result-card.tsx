@@ -6,7 +6,15 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { formatClock, formatPercent } from '@/lib/format';
 import { replayCheckout } from '@/lib/checkout';
 import { hitRate, replaySequence, replayVisits, targetLabel } from '@/lib/scoring';
-import type { CheckoutExercise, Exercise, SequenceThrow, SessionResult, VisitSequenceExercise } from '@/lib/types';
+import { doubleAttempts, replaySetupDoubles } from '@/lib/setup-doubles';
+import type {
+  CheckoutExercise,
+  Exercise,
+  SequenceThrow,
+  SessionResult,
+  SetupDart,
+  VisitSequenceExercise,
+} from '@/lib/types';
 
 /** One exercise of a finished session, laid out like the paper training sheet. */
 export function ResultCard({
@@ -56,6 +64,28 @@ export function ResultCard({
         <Text variant="body" color={result.details.note ? Colors.text : Colors.textMuted}>
           {result.details.note || 'Тэмдэглэл бичээгүй.'}
         </Text>
+      </Card>
+    );
+  }
+
+  if (result.kind === 'setup_doubles') {
+    return (
+      <Card>
+        <Row style={styles.spaceBetween}>
+          <Text variant="subheading" style={styles.flex}>
+            {title}
+          </Text>
+          {result.goalMet ? (
+            <Pill label="Зорилго ✓" color={Colors.hit} bg={Colors.hitSoft} />
+          ) : (
+            <Pill label="Дуусаагүй" />
+          )}
+        </Row>
+        <SetupDoublesSummary
+          darts={result.details.darts}
+          targets={result.details.targets}
+          durationSec={result.durationSec}
+        />
       </Card>
     );
   }
@@ -211,6 +241,52 @@ function CheckoutSummary({
               </Text>
               <Text variant="caption" color={count > 1 || !done ? Colors.miss : Colors.textFaint}>
                 {done ? `${tally!.checkoutDarts}с${count > 1 ? ` ×${count}` : ''}` : count ? `×${count}` : ' '}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+    </>
+  );
+}
+
+/** Doubles hit out of those picked, the share of setups that made 80, and each double's record. */
+function SetupDoublesSummary({
+  darts,
+  targets,
+  durationSec,
+}: {
+  darts: SetupDart[];
+  targets: number[];
+  durationSec?: number;
+}) {
+  const progress = replaySetupDoubles(darts, targets);
+  const doubles = doubleAttempts(progress);
+  const pct = (part: number, whole: number) => formatPercent(whole ? part / whole : null);
+  return (
+    <>
+      <Row gap={Spacing.lg} style={styles.wrap}>
+        <Metric label="Давсан" value={`${progress.index}/${targets.length}`} />
+        <Metric label="Оролдлого" value={String(progress.visits)} />
+        <Metric label="80 авсан" value={pct(progress.setups, progress.setupVisits)} />
+        <Metric label="Зах онолт" value={pct(doubles.hits, doubles.attempts)} />
+        <Metric label="T20" value={pct(progress.trebles, progress.setupDarts)} />
+        {durationSec ? <Metric label="Хугацаа" value={formatClock(durationSec)} /> : null}
+      </Row>
+      <Text variant="caption">
+        80: {progress.setups}/{progress.setupVisits} · зах: {doubles.hits}/{doubles.attempts} · оносон/шидсэн
+      </Text>
+      <View style={styles.grid}>
+        {targets.map((t, i) => {
+          const done = i < progress.index;
+          const tally = progress.tally[t];
+          return (
+            <View key={t} style={[styles.cell, styles.targetCell, done && styles.cellDone]}>
+              <Text variant="label" color={done ? Colors.hit : Colors.textFaint}>
+                D{t}
+              </Text>
+              <Text variant="caption" color={tally && tally.attempts > tally.hits ? Colors.miss : Colors.textFaint}>
+                {tally ? `${tally.hits}/${tally.attempts}` : ' '}
               </Text>
             </View>
           );

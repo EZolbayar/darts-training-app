@@ -1,6 +1,13 @@
 /** Mirrors backend/src/program/program.types.ts and the sessions API. */
 
-export type ExerciseKind = 'routine' | 'bull_rounds' | 'target_sequence' | 'visit_sequence' | 'checkout' | 'reflection';
+export type ExerciseKind =
+  | 'routine'
+  | 'bull_rounds'
+  | 'target_sequence'
+  | 'visit_sequence'
+  | 'checkout'
+  | 'setup_doubles'
+  | 'reflection';
 
 interface ExerciseBase {
   id: string;
@@ -46,6 +53,12 @@ export interface CheckoutExercise extends ExerciseBase {
   };
 }
 
+/** Doubles in order, each thrown after two darts that make 80 (T20 and 20). */
+export interface SetupDoublesExercise extends ExerciseBase {
+  kind: 'setup_doubles';
+  config: { setupScore: number; targets: number[] };
+}
+
 export interface ReflectionExercise extends ExerciseBase {
   kind: 'reflection';
 }
@@ -56,6 +69,7 @@ export type Exercise =
   | TargetSequenceExercise
   | VisitSequenceExercise
   | CheckoutExercise
+  | SetupDoublesExercise
   | ReflectionExercise;
 
 export interface Stage {
@@ -78,6 +92,9 @@ export interface TrainingProgram {
 
 export type BullDart = 'miss' | 'outer' | 'inner';
 
+/** T: treble 20, S: single 20, O: anything else (the setup darts); H, M: the double hit or missed. */
+export type SetupDart = 'T' | 'S' | 'O' | 'H' | 'M';
+
 export interface SequenceThrow {
   target: number;
   hit: boolean;
@@ -99,6 +116,13 @@ export type ResultInput =
       durationSec?: number;
       /** Per visit: 0 when it did not finish the total, else the darts it took. */
       details: { finish: number; visits: number[] };
+    }
+  | {
+      kind: 'setup_doubles';
+      exerciseId: string;
+      durationSec?: number;
+      /** The doubles picked, in order, and every dart. */
+      details: { targets: number[]; darts: SetupDart[] };
     }
   | {
       kind: 'reflection';
