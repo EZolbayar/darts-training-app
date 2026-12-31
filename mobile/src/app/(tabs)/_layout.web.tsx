@@ -27,6 +27,9 @@ export default function TabsLayout() {
         <TabTrigger name="stats" href="/stats" asChild>
           <TabButton icon="stats" label="Статистик" />
         </TabTrigger>
+        <TabTrigger name="friends" href="/friends" asChild>
+          <TabButton icon="friends" label="Найзууд" />
+        </TabTrigger>
         <TabTrigger name="profile" href="/profile" asChild>
           <TabButton icon="profile" label="Профайл" />
         </TabTrigger>
@@ -77,7 +80,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
-    maxWidth: MaxContentWidth / 4,
+    maxWidth: MaxContentWidth / 5,
     alignItems: 'center',
     gap: Spacing.xs,
   },

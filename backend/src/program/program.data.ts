@@ -194,6 +194,15 @@ export const PROGRAMS: Record<string, TrainingProgram> = {
   [SETUP_DOUBLES_PROGRAM.id]: SETUP_DOUBLES_PROGRAM,
 };
 
+/** The program holding the exercise and the exercise; ids are unique across programs. */
+export function findAnyExercise(exerciseId: string): { program: TrainingProgram; exercise: Exercise } | undefined {
+  for (const program of Object.values(PROGRAMS)) {
+    const exercise = findExercise(program.id, exerciseId);
+    if (exercise) return { program, exercise };
+  }
+  return undefined;
+}
+
 export function findExercise(programId: string, exerciseId: string): Exercise | undefined {
   for (const stage of PROGRAMS[programId]?.stages ?? []) {
     const exercise = stage.exercises.find((e) => e.id === exerciseId);

@@ -20,11 +20,14 @@ export function VisitSequenceScorer({
   exercise,
   missLimit,
   throws,
+  locked = false,
   onChange,
 }: {
   exercise: VisitSequenceExercise;
   missLimit: number;
   throws: SequenceThrow[];
+  /** The limit is fixed (a challenge): no picker. */
+  locked?: boolean;
   onChange: (details: Details) => void;
 }) {
   const { config } = exercise;
@@ -57,7 +60,7 @@ export function VisitSequenceScorer({
 
   return (
     <View style={styles.container}>
-      {throws.length === 0 ? (
+      {throws.length === 0 && !locked ? (
         <MissLimitPicker value={missLimit} bounds={config.missLimit} onChange={setMissLimit} />
       ) : null}
 
@@ -202,14 +205,17 @@ function DartSlot({ dart }: { dart?: SequenceThrow }) {
   );
 }
 
-function MissLimitPicker({
+export function MissLimitPicker({
   value,
   bounds,
   onChange,
+  footnote = true,
 }: {
   value: number;
   bounds: VisitSequenceExercise['config']['missLimit'];
   onChange: (value: number) => void;
+  /** Says the limit is fixed once the first dart is in. */
+  footnote?: boolean;
 }) {
   return (
     <Card style={styles.limitCard}>
@@ -226,9 +232,11 @@ function MissLimitPicker({
           <StepButton icon="plus" label="Лимит нэмэх" disabled={value >= bounds.max} onPress={() => onChange(value + 1)} />
         </Row>
       </Row>
-      <Text variant="caption" color={Colors.textFaint}>
-        Эхний сум шидсэний дараа лимитийг өөрчлөхгүй.
-      </Text>
+      {footnote ? (
+        <Text variant="caption" color={Colors.textFaint}>
+          Эхний сум шидсэний дараа лимитийг өөрчлөхгүй.
+        </Text>
+      ) : null}
     </Card>
   );
 }

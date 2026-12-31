@@ -81,7 +81,8 @@ export class SessionsService {
   }
 }
 
-function summarize(exercise: Exercise, input: ExerciseResultInput): ResultSummary {
+/** Scores a result from its raw darts; throws ScoringError when they break the exercise's rules. */
+export function summarize(exercise: Exercise, input: ExerciseResultInput): ResultSummary {
   if (input.kind === 'bull_rounds' && exercise.kind === 'bull_rounds') {
     return scoreBullRounds(input.details, exercise.config);
   }

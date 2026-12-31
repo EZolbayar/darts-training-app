@@ -90,6 +90,15 @@ export function scoreTargetSequence(
  * follow the order are rejected.
  */
 export function scoreVisitSequence(details: VisitSequenceDetails, config: VisitSequenceExercise['config']): ResultSummary {
+  const { index: _index, ...summary } = replayVisitSequence(details, config);
+  return summary;
+}
+
+/** `scoreVisitSequence` plus `index`: the targets cleared when the throws ran out. */
+export function replayVisitSequence(
+  details: VisitSequenceDetails,
+  config: VisitSequenceExercise['config'],
+): ResultSummary & { index: number } {
   const { min, max } = config.missLimit;
   if (details.missLimit < min || details.missLimit > max) {
     throw new ScoringError(`Miss limit must be between ${min} and ${max}`);
@@ -126,7 +135,7 @@ export function scoreVisitSequence(details: VisitSequenceDetails, config: VisitS
     }
   });
   const completed = index === config.targets.length;
-  return { dartsThrown: details.throws.length, hits, misses, completed, goalMet: completed };
+  return { dartsThrown: details.throws.length, hits, misses, completed, goalMet: completed, index };
 }
 
 export interface CheckoutDetails {

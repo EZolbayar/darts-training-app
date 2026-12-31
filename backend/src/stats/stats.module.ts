@@ -7,5 +7,6 @@ import { StatsService } from './stats.service.js';
   imports: [SessionsModule],
   controllers: [StatsController],
   providers: [StatsService],
+  exports: [StatsService],
 })
 export class StatsModule {}

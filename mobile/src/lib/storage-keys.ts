@@ -11,4 +11,6 @@ export const Keys = {
   checkoutFinish: 'checkoutFinish.v1',
   /** The doubles last picked per exercise id. */
   doubleTargets: 'doubleTargets.v1',
+  /** Challenge entries played but not yet accepted by the server. */
+  challengeOutbox: 'challengeOutbox.v1',
 } as const;

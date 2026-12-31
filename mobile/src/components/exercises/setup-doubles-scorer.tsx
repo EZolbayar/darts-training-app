@@ -24,11 +24,14 @@ export function SetupDoublesScorer({
   exercise,
   targets,
   darts,
+  locked = false,
   onChange,
 }: {
   exercise: SetupDoublesExercise;
   targets: number[];
   darts: SetupDart[];
+  /** The doubles are fixed (a challenge): no picker. */
+  locked?: boolean;
   onChange: (details: Details) => void;
 }) {
   const progress = replaySetupDoubles(darts, targets);
@@ -69,7 +72,9 @@ export function SetupDoublesScorer({
 
   return (
     <View style={styles.container}>
-      {darts.length === 0 ? <TargetsPicker exercise={exercise} targets={targets} onChange={setTargets} /> : null}
+      {darts.length === 0 && !locked ? (
+        <TargetsPicker exercise={exercise} targets={targets} onChange={setTargets} />
+      ) : null}
 
       <Card style={styles.targetCard}>
         <Row style={styles.spaceBetween}>
@@ -250,14 +255,17 @@ function DartSlot({ dart, unused }: { dart?: SetupDart; unused?: boolean }) {
 }
 
 /** Before the first dart: doubles 1 to 20 in order, or the player's own, in the order tapped. */
-function TargetsPicker({
+export function TargetsPicker({
   exercise,
   targets,
   onChange,
+  footnote = true,
 }: {
   exercise: SetupDoublesExercise;
   targets: number[];
   onChange: (targets: number[]) => void;
+  /** Says the doubles are fixed once the first dart is in. */
+  footnote?: boolean;
 }) {
   const defaults = exercise.config.targets;
   const isDefault = targets.length === defaults.length && targets.every((t, i) => t === defaults[i]);
@@ -336,9 +344,11 @@ function TargetsPicker({
           </Row>
         </>
       ) : null}
-      <Text variant="caption" color={Colors.textFaint}>
-        Эхний сум шидсэний дараа өөрчлөхгүй.
-      </Text>
+      {footnote ? (
+        <Text variant="caption" color={Colors.textFaint}>
+          Эхний сум шидсэний дараа өөрчлөхгүй.
+        </Text>
+      ) : null}
     </Card>
   );
 }

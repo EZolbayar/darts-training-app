@@ -177,6 +177,99 @@ export interface ServerSession {
 export interface User {
   id: string;
   email: string;
+  /** The handle friends find the player by; null for accounts made before handles. */
+  username: string | null;
   name: string | null;
   createdAt: string;
+}
+
+/** What other players see of an account. */
+export interface PublicUser {
+  id: string;
+  username: string | null;
+  name: string | null;
+}
+
+/** How a player found in a search stands with the one searching. */
+export type Relation = 'none' | 'friend' | 'incoming' | 'outgoing';
+
+export interface FriendsOverview {
+  friends: { user: PublicUser; since: string }[];
+  /** Requests to the player, by request id. */
+  incoming: { id: string; user: PublicUser; createdAt: string }[];
+  /** Requests the player sent. */
+  outgoing: { id: string; user: PublicUser; createdAt: string }[];
+}
+
+export interface UserSearchResult {
+  user: PublicUser;
+  relation: Relation;
+  /** The pending request between the two, if any. */
+  requestId: string | null;
+}
+
+/** What the exercise lets a player pick, fixed by the challenge for both players. */
+export interface ChallengeSettings {
+  finish?: number;
+  missLimit?: number;
+  targets?: number[];
+}
+
+export interface ChallengeEntry {
+  userId: string;
+  dartsThrown: number;
+  hits: number;
+  misses: number;
+  completed: boolean;
+  /** Targets cleared or totals finished. */
+  progress: number;
+  /** Bull points (25 and 50); 0 for the races. */
+  points: number;
+  durationSec: number | null;
+  submittedAt: string;
+}
+
+export type ChallengeStatus = 'open' | 'completed' | 'declined' | 'cancelled';
+
+export interface Challenge {
+  id: string;
+  programId: string;
+  exerciseId: string;
+  settings: ChallengeSettings;
+  status: ChallengeStatus;
+  /** Set once completed; null then means a draw. */
+  winnerId: string | null;
+  createdAt: string;
+  completedAt: string | null;
+  challenger: PublicUser;
+  opponent: PublicUser;
+  entries: ChallengeEntry[];
+}
+
+export interface ChallengeRecord {
+  wins: number;
+  losses: number;
+  draws: number;
+}
+
+export interface PlayerProfile {
+  user: PublicUser;
+  self: boolean;
+  stats: {
+    totalSessions: number;
+    totalDarts: number;
+    totalTrainingSec: number;
+    lastSessionAt: string | null;
+    exercises: {
+      exerciseId: string;
+      attempts: number;
+      completedCount: number;
+      hitRate: number | null;
+      bestHitRate: number | null;
+    }[];
+  };
+  /** The player's completed challenges. */
+  record: ChallengeRecord;
+  /** The viewer's record against the player; null on the viewer's own profile. */
+  headToHead: ChallengeRecord | null;
 }

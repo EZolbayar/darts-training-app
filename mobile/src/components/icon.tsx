@@ -38,6 +38,11 @@ const ICONS = {
   note: { ios: 'square.and.pencil', android: 'edit_note', web: 'edit_note' },
   eye: { ios: 'eye', android: 'visibility', web: 'visibility' },
   eyeOff: { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' },
+  friends: { ios: 'person.2.fill', android: 'group', web: 'group' },
+  personAdd: { ios: 'person.badge.plus', android: 'person_add', web: 'person_add' },
+  search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
+  send: { ios: 'paperplane.fill', android: 'send', web: 'send' },
+  edit: { ios: 'pencil', android: 'edit', web: 'edit' },
 } as const satisfies Record<string, SymbolName>;
 
 export type IconName = keyof typeof ICONS;

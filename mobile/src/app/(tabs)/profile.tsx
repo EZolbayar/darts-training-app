@@ -1,18 +1,32 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Button, Card, Row, Screen, Text } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
-import { API_URL } from '@/lib/api';
+import { API_URL, api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import type { ChallengeRecord } from '@/lib/types';
 import { useAuth } from '@/state/auth';
 import { useSessions } from '@/state/sessions';
+import { useOnFocus, useSocial } from '@/state/social';
 
 export default function ProfileScreen() {
   const { state: auth, notice, signOut } = useAuth();
   const { sync, syncing, lastSyncAt, syncError, unsyncedCount } = useSessions();
+  const { call } = useSocial();
+  const [record, setRecord] = useState<{ userId: string; record: ChallengeRecord } | null>(null);
+  const userId = auth.status === 'signedIn' ? auth.user.id : null;
+
+  useOnFocus(() => {
+    if (!userId) return;
+    call((t) => api.profile(t, userId))
+      .then((p) => setRecord({ userId, record: p.record }))
+      .catch(() => undefined);
+  });
+  const myRecord = record && record.userId === userId ? record.record : null;
 
   function confirmSignOut() {
     const warning =
@@ -41,8 +55,38 @@ export default function ProfileScreen() {
             </View>
             <View style={styles.flex}>
               <Text variant="subheading">{auth.user.name ?? 'Тоглогч'}</Text>
+              {auth.user.username ? (
+                <Text variant="body" color={Colors.textMuted}>
+                  @{auth.user.username}
+                </Text>
+              ) : (
+                <Text variant="caption" color={Colors.primary}>
+                  Хэрэглэгчийн нэр сонгоогүй
+                </Text>
+              )}
               <Text variant="caption">{auth.user.email}</Text>
             </View>
+          </Row>
+          {myRecord ? (
+            <Text variant="body" color={Colors.textMuted}>
+              Сорилт: {myRecord.wins} ялалт · {myRecord.losses} ялагдал · {myRecord.draws} тэнцээ
+            </Text>
+          ) : null}
+          <Row gap={Spacing.sm}>
+            <Button
+              title="Засах"
+              icon="edit"
+              variant="secondary"
+              style={styles.flex}
+              onPress={() => router.push('/profile/edit')}
+            />
+            <Button
+              title="Миний профайл"
+              icon="profile"
+              variant="secondary"
+              style={styles.flex}
+              onPress={() => router.push({ pathname: '/user/[id]', params: { id: auth.user.id } })}
+            />
           </Row>
         </Card>
       ) : (

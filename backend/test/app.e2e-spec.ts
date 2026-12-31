@@ -75,33 +75,90 @@ describe('Darts training API (e2e)', () => {
     expect(res.body.map((p: { id: string }) => p.id)).toEqual(['basic-v1', 'checkout-v1', 'doubles80-v1']);
   });
 
-  it('registers, rejects a duplicate email, and signs in', async () => {
-    const credentials = { email: 'Player@Example.com', password: 'bullseye-50' };
+  it('registers, rejects a taken email or username, and signs in with either', async () => {
+    const credentials = { email: 'Player@Example.com', username: '@Player_1', password: 'bullseye-50' };
     const registered = await request(app.getHttpServer())
       .post('/auth/register')
       .send({ ...credentials, name: 'Player' })
       .expect(201);
-    expect(registered.body.user).toMatchObject({ email: 'player@example.com', name: 'Player' });
+    expect(registered.body.user).toMatchObject({ email: 'player@example.com', username: 'player_1', name: 'Player' });
     expect(registered.body.user.passwordHash).toBeUndefined();
 
-    await request(app.getHttpServer()).post('/auth/register').send(credentials).expect(409);
+    const takenName = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({ ...credentials, email: 'other@example.com' })
+      .expect(409);
+    expect(takenName.body.message).toBe('Энэ хэрэглэгчийн нэр бүртгэлтэй байна');
+    const takenEmail = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({ ...credentials, username: 'other' })
+      .expect(409);
+    expect(takenEmail.body.message).toBe('Энэ имэйл бүртгэлтэй байна');
     const invalid = await request(app.getHttpServer())
       .post('/auth/register')
-      .send({ email: 'not-an-email', password: 'short' })
+      .send({ email: 'not-an-email', username: 'ab', password: 'short' })
       .expect(400);
     expect(invalid.body.message).toEqual([
       'email: Имэйл хаяг буруу байна',
+      'username: Хэрэглэгчийн нэр 3-20 тэмдэгт: латин үсэг, тоо, доогуур зураас (_)',
       'password: Нууц үг хамгийн багадаа 8 тэмдэгт байна',
     ]);
     await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ ...credentials, password: 'wrong-password' })
+      .send({ login: credentials.email, password: 'wrong-password' })
       .expect(401);
 
-    const login = await request(app.getHttpServer()).post('/auth/login').send(credentials).expect(200);
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ login: credentials.email, password: credentials.password })
+      .expect(200);
+    const login = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ login: '@PLAYER_1', password: credentials.password })
+      .expect(200);
     token = login.body.accessToken;
     const me = await request(app.getHttpServer()).get('/auth/me').auth(token, { type: 'bearer' }).expect(200);
-    expect(me.body.email).toBe('player@example.com');
+    expect(me.body).toMatchObject({ email: 'player@example.com', username: 'player_1' });
+  });
+
+  it('updates the profile and changes the password', async () => {
+    const renamed = await request(app.getHttpServer())
+      .patch('/auth/me')
+      .auth(token, { type: 'bearer' })
+      .send({ name: 'Darts Player', username: 'player_one' })
+      .expect(200);
+    expect(renamed.body).toMatchObject({ name: 'Darts Player', username: 'player_one' });
+    await request(app.getHttpServer())
+      .patch('/auth/me')
+      .auth(token, { type: 'bearer' })
+      .send({ username: 'x' })
+      .expect(400);
+    const cleared = await request(app.getHttpServer())
+      .patch('/auth/me')
+      .auth(token, { type: 'bearer' })
+      .send({ name: '' })
+      .expect(200);
+    expect(cleared.body).toMatchObject({ name: null, username: 'player_one' });
+
+    const wrong = await request(app.getHttpServer())
+      .post('/auth/password')
+      .auth(token, { type: 'bearer' })
+      .send({ currentPassword: 'not-it', newPassword: 'double-top-40' })
+      .expect(400);
+    expect(wrong.body.message).toBe('Одоогийн нууц үг буруу байна');
+    await request(app.getHttpServer())
+      .post('/auth/password')
+      .auth(token, { type: 'bearer' })
+      .send({ currentPassword: 'bullseye-50', newPassword: 'double-top-40' })
+      .expect(204);
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ login: 'player_one', password: 'bullseye-50' })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ login: 'player_one', password: 'double-top-40' })
+      .expect(200);
   });
 
   it('requires a token for sessions', async () => {
@@ -210,6 +267,103 @@ describe('Darts training API (e2e)', () => {
       .delete(`/sessions/${created.body.id}`)
       .auth(token, { type: 'bearer' })
       .expect(204);
+  });
+
+  it('lets friends find each other by username and challenge each other', async () => {
+    const server = app.getHttpServer();
+    const signUp = async (username: string) => {
+      const res = await request(server)
+        .post('/auth/register')
+        .send({ email: `${username}@example.com`, username, password: 'treble-twenty' })
+        .expect(201);
+      return { token: res.body.accessToken as string, id: res.body.user.id as string };
+    };
+    const [alice, bob, carol] = [await signUp('alice'), await signUp('bob'), await signUp('carol')];
+    type Player = { token: string };
+    const get = (path: string, player: Player) => request(server).get(path).auth(player.token, { type: 'bearer' });
+    const post = (path: string, player: Player, body: object = {}) =>
+      request(server).post(path).auth(player.token, { type: 'bearer' }).send(body);
+
+    const found = await get('/users/search?q=@BO', alice).expect(200);
+    expect(found.body).toEqual([
+      { user: { id: bob.id, username: 'bob', name: null }, relation: 'none', requestId: null },
+    ]);
+
+    const sent = await post('/friends/requests', alice, { username: 'bob' }).expect(201);
+    expect(sent.body).toMatchObject({ status: 'pending', user: { username: 'bob' } });
+    await post('/friends/requests', alice, { username: 'bob' }).expect(409);
+    await post('/friends/requests', alice, { username: 'alice' }).expect(400);
+    await post('/friends/requests', alice, { username: 'nobody' }).expect(404);
+    const incoming = await get('/friends', bob).expect(200);
+    expect(incoming.body.incoming).toEqual([
+      expect.objectContaining({ id: sent.body.id, user: expect.objectContaining({ username: 'alice' }) }),
+    ]);
+    await get(`/users/${alice.id}/profile`, bob).expect(404);
+    await post(`/friends/requests/${sent.body.id}/accept`, alice).expect(404);
+    await post(`/friends/requests/${sent.body.id}/accept`, bob).expect(204);
+    const friends = await get('/friends', alice).expect(200);
+    expect(friends.body.friends.map((f: { user: { username: string } }) => f.user.username)).toEqual(['bob']);
+
+    await post('/challenges', alice, { opponentId: carol.id, exerciseId: 'checkout-61' }).expect(403);
+    await post('/challenges', alice, { opponentId: bob.id, exerciseId: 'wrist-stretch' }).expect(400);
+    const tooHigh = { opponentId: bob.id, exerciseId: 'checkout-61', settings: { finish: 200 } };
+    await post('/challenges', alice, tooHigh).expect(400);
+    const created = await post('/challenges', alice, {
+      opponentId: bob.id,
+      exerciseId: 'checkout-61',
+      settings: { finish: 63 },
+    }).expect(201);
+    expect(created.body).toMatchObject({
+      programId: 'checkout-v1',
+      settings: { finish: 63 },
+      status: 'open',
+      entries: [],
+    });
+    const id = created.body.id as string;
+    const checkout = (visits: number[], finish = 63) => ({
+      kind: 'checkout',
+      exerciseId: 'checkout-61',
+      details: { finish, visits },
+    });
+
+    await post(`/challenges/${id}/entry`, carol, checkout([2, 2, 3])).expect(404);
+    await post(`/challenges/${id}/entry`, alice, checkout([2, 2, 3], 70)).expect(400);
+    const first = await post(`/challenges/${id}/entry`, alice, checkout([2, 2, 3])).expect(200);
+    expect(first.body.status).toBe('open');
+    expect(first.body.entries).toEqual([
+      expect.objectContaining({ userId: alice.id, dartsThrown: 7, completed: true, progress: 3, points: 0 }),
+    ]);
+    await post(`/challenges/${id}/entry`, alice, checkout([2, 2, 3])).expect(409);
+    await post(`/challenges/${id}/decline`, alice).expect(403);
+    const done = await post(`/challenges/${id}/entry`, bob, checkout([0, 2, 2, 3])).expect(200);
+    expect(done.body).toMatchObject({ status: 'completed', winnerId: alice.id });
+    await post(`/challenges/${id}/decline`, bob).expect(409);
+
+    const aliceSeenByBob = await get(`/users/${alice.id}/profile`, bob).expect(200);
+    expect(aliceSeenByBob.body).toMatchObject({
+      user: { username: 'alice' },
+      self: false,
+      record: { wins: 1, losses: 0, draws: 0 },
+      headToHead: { wins: 0, losses: 1, draws: 0 },
+    });
+    const own = await get(`/users/${bob.id}/profile`, bob).expect(200);
+    expect(own.body).toMatchObject({ self: true, headToHead: null, record: { wins: 0, losses: 1, draws: 0 } });
+    await get(`/users/${carol.id}/profile`, alice).expect(404);
+    expect((await get('/challenges', bob).expect(200)).body).toHaveLength(1);
+
+    const bull = await post('/challenges', bob, { opponentId: alice.id, exerciseId: 'bull-90' }).expect(201);
+    expect(bull.body.settings).toEqual({});
+    await post(`/challenges/${bull.body.id}/cancel`, alice).expect(403);
+    expect((await post(`/challenges/${bull.body.id}/cancel`, bob).expect(200)).body.status).toBe('cancelled');
+    await post(`/challenges/${bull.body.id}/entry`, alice, {
+      kind: 'bull_rounds',
+      exerciseId: 'bull-90',
+      details: { rounds: [['inner', 'outer', 'miss']] },
+    }).expect(409);
+
+    await request(server).delete(`/friends/${bob.id}`).auth(alice.token, { type: 'bearer' }).expect(204);
+    await get(`/users/${bob.id}/profile`, alice).expect(404);
+    await post('/challenges', alice, { opponentId: bob.id, exerciseId: 'bull-90' }).expect(403);
   });
 
   it('pages sessions newest first', async () => {

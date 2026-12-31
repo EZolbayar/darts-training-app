@@ -19,6 +19,7 @@ import { toSessionResult, weakestResult } from '@/lib/scoring';
 import type { Exercise, LocalSession, ResultInput, SessionResult } from '@/lib/types';
 import { allExercises, findExercise, findProgram, stageOf, usePrograms } from '@/state/program';
 import { useSessions } from '@/state/sessions';
+import { useSocial } from '@/state/social';
 import {
   clearActiveTraining,
   loadActiveTraining,
@@ -51,6 +52,7 @@ function KeepScreenOn() {
 export default function TrainScreen() {
   const programs = usePrograms();
   const { addSession } = useSessions();
+  const { submitEntry } = useSocial();
   const params = useLocalSearchParams<{ program?: string; exercise?: string; resume?: string }>();
 
   const [training, setTraining] = useState<ActiveTraining>(() => {
@@ -75,6 +77,7 @@ export default function TrainScreen() {
   const result = exerciseId ? training.results[exerciseId] : undefined;
   const isLast = training.index >= training.exerciseIds.length - 1;
   const single = training.exerciseIds.length === 1;
+  const challenge = training.challenge;
 
   function commit(next: ActiveTraining) {
     saveActiveTraining(next);
@@ -141,6 +144,13 @@ export default function TrainScreen() {
       results,
     };
     addSession(session);
+    const played = t.challenge ? t.results[t.exerciseIds[0]] : undefined;
+    if (t.challenge && played) {
+      // Sent in the background: the challenge screen shows it on its way, and it is kept if offline.
+      void submitEntry(t.challenge.id, { ...played, durationSec: t.durations[played.exerciseId] });
+      router.replace({ pathname: '/challenge/[id]', params: { id: t.challenge.id } });
+      return;
+    }
     router.replace({ pathname: '/session/[id]', params: { id: t.clientId } });
   }
 
@@ -167,8 +177,12 @@ export default function TrainScreen() {
             <Icon name="close" size={22} color={Colors.text} />
           </Pressable>
           <Text variant="label">
-            {single ? program.title : `Дасгал ${training.index + 1}/${training.exerciseIds.length}`}
-            {stage && program.stages.length > 1 ? ` · ${stage.title}` : ''}
+            {challenge
+              ? `Сорилт · ${challenge.opponent}`
+              : single
+                ? program.title
+                : `Дасгал ${training.index + 1}/${training.exerciseIds.length}`}
+            {stage && program.stages.length > 1 && !challenge ? ` · ${stage.title}` : ''}
           </Text>
           <ElapsedClock since={enteredAt} planned={exercise?.durationSec} />
         </Row>
@@ -225,7 +239,12 @@ export default function TrainScreen() {
           {exercise?.kind === 'visit_sequence' ? (
             <VisitSequenceScorer
               exercise={exercise}
-              missLimit={result?.kind === 'visit_sequence' ? result.details.missLimit : preferredMissLimit(exercise)}
+              missLimit={
+                result?.kind === 'visit_sequence'
+                  ? result.details.missLimit
+                  : (challenge?.settings.missLimit ?? preferredMissLimit(exercise))
+              }
+              locked={!!challenge}
               throws={result?.kind === 'visit_sequence' ? result.details.throws : []}
               onChange={(details) => setResult({ kind: 'visit_sequence', exerciseId: exercise.id, details })}
             />
@@ -233,7 +252,12 @@ export default function TrainScreen() {
           {exercise?.kind === 'checkout' ? (
             <CheckoutScorer
               exercise={exercise}
-              finish={result?.kind === 'checkout' ? result.details.finish : preferredCheckoutFinish(exercise)}
+              finish={
+                result?.kind === 'checkout'
+                  ? result.details.finish
+                  : (challenge?.settings.finish ?? preferredCheckoutFinish(exercise))
+              }
+              locked={!!challenge}
               visits={result?.kind === 'checkout' ? (result.details.visits ?? []) : []}
               onChange={(details) => setResult({ kind: 'checkout', exerciseId: exercise.id, details })}
             />
@@ -241,7 +265,12 @@ export default function TrainScreen() {
           {exercise?.kind === 'setup_doubles' ? (
             <SetupDoublesScorer
               exercise={exercise}
-              targets={result?.kind === 'setup_doubles' ? result.details.targets : preferredDoubleTargets(exercise)}
+              targets={
+                result?.kind === 'setup_doubles'
+                  ? result.details.targets
+                  : (challenge?.settings.targets ?? preferredDoubleTargets(exercise))
+              }
+              locked={!!challenge}
               darts={result?.kind === 'setup_doubles' ? result.details.darts : []}
               onChange={(details) => setResult({ kind: 'setup_doubles', exerciseId: exercise.id, details })}
             />

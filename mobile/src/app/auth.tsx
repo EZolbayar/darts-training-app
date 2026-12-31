@@ -1,30 +1,38 @@
 import { router } from 'expo-router';
-import { useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-  type TextInputInstance,
-} from 'react-native';
+import { useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 
+import { Field } from '@/components/field';
 import { Icon } from '@/components/icon';
 import { Button, Screen, Text, tap } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
+import { normalizeUsername, USERNAME, USERNAME_RULE } from '@/lib/username';
 import { useAuth } from '@/state/auth';
 
 type Mode = 'login' | 'register';
-type FieldName = 'email' | 'password' | 'confirm';
+type FieldName = 'login' | 'email' | 'username' | 'password' | 'confirm';
 
-/** Same length rule as the server's sign-up. */
+/** Same rules as the server's sign-up. */
 const MIN_PASSWORD = 8;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function validate(mode: Mode, email: string, password: string, confirm: string): Partial<Record<FieldName, string>> {
+interface Values {
+  login: string;
+  email: string;
+  username: string;
+  password: string;
+  confirm: string;
+}
+
+function validate(mode: Mode, { login, email, username, password, confirm }: Values) {
   const errors: Partial<Record<FieldName, string>> = {};
-  if (!EMAIL.test(email.trim())) errors.email = email.trim() ? 'Имэйл хаяг буруу байна' : 'Имэйлээ оруулна уу';
+  if (mode === 'login' && !login.trim()) errors.login = 'Имэйл эсвэл хэрэглэгчийн нэрээ оруулна уу';
+  if (mode === 'register' && !EMAIL.test(email.trim())) {
+    errors.email = email.trim() ? 'Имэйл хаяг буруу байна' : 'Имэйлээ оруулна уу';
+  }
+  if (mode === 'register' && !USERNAME.test(username.trim())) {
+    errors.username = username.trim() ? USERNAME_RULE : 'Хэрэглэгчийн нэрээ оруулна уу';
+  }
   if (!password) errors.password = 'Нууц үгээ оруулна уу';
   else if (mode === 'register' && password.length < MIN_PASSWORD)
     errors.password = `Нууц үг хамгийн багадаа ${MIN_PASSWORD} тэмдэгт байна`;
@@ -36,7 +44,9 @@ export default function AuthScreen() {
   const { signIn, notice } = useAuth();
   const [mode, setMode] = useState<Mode>('login');
   const [name, setName] = useState('');
+  const [login, setLogin] = useState('');
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -47,11 +57,12 @@ export default function AuthScreen() {
   const [busy, setBusy] = useState(false);
 
   const emailRef = useRef<TextInputInstance>(null);
+  const usernameRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
   const confirmRef = useRef<TextInputInstance>(null);
 
   const register = mode === 'register';
-  const errors = validate(mode, email, password, confirm);
+  const errors = validate(mode, { login, email, username, password, confirm });
   const shown = (field: FieldName) => (submitted || touched[field] ? errors[field] : undefined);
   const touch = (field: FieldName) => () => setTouched((t) => ({ ...t, [field]: true }));
 
@@ -71,7 +82,14 @@ export default function AuthScreen() {
     setBusy(true);
     setError(null);
     try {
-      await signIn(mode, email.trim(), password, register ? name.trim() || undefined : undefined);
+      if (register) {
+        await signIn('register', email.trim(), password, {
+          username: normalizeUsername(username),
+          name: name.trim() || undefined,
+        });
+      } else {
+        await signIn('login', login.trim(), password);
+      }
       if (router.canGoBack()) router.back();
       else router.replace('/');
     } catch (e) {
@@ -122,21 +140,56 @@ export default function AuthScreen() {
             onSubmitEditing={() => emailRef.current?.focus()}
           />
         ) : null}
-        <Field
-          ref={emailRef}
-          label="Имэйл"
-          value={email}
-          onChangeText={setEmail}
-          onBlur={touch('email')}
-          error={shown('email')}
-          placeholder="name@example.com"
-          keyboardType="email-address"
-          autoComplete="email"
-          textContentType="emailAddress"
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-        />
+        {register ? (
+          <>
+            <Field
+              ref={emailRef}
+              label="Имэйл"
+              value={email}
+              onChangeText={setEmail}
+              onBlur={touch('email')}
+              error={shown('email')}
+              placeholder="name@example.com"
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => usernameRef.current?.focus()}
+            />
+            <Field
+              ref={usernameRef}
+              label="Хэрэглэгчийн нэр"
+              hint="Найзууд тань үүгээр хайж олно"
+              value={username}
+              onChangeText={setUsername}
+              onBlur={touch('username')}
+              error={shown('username')}
+              placeholder="@darts_player"
+              autoComplete="username-new"
+              textContentType="username"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
+            />
+          </>
+        ) : (
+          <Field
+            ref={emailRef}
+            label="Имэйл эсвэл хэрэглэгчийн нэр"
+            value={login}
+            onChangeText={setLogin}
+            onBlur={touch('login')}
+            error={shown('login')}
+            placeholder="name@example.com эсвэл @нэр"
+            keyboardType="email-address"
+            autoComplete="username"
+            textContentType="username"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+          />
+        )}
         <Field
           ref={passwordRef}
           label="Нууц үг"
@@ -201,47 +254,6 @@ export default function AuthScreen() {
   );
 }
 
-function Field({
-  label,
-  hint,
-  error,
-  trailing,
-  ref,
-  ...input
-}: {
-  label: string;
-  hint?: string;
-  error?: string;
-  trailing?: ReactNode;
-  ref?: Ref<TextInputInstance>;
-} & ComponentProps<typeof TextInput>) {
-  return (
-    <View style={styles.field}>
-      <View style={styles.labelRow}>
-        <Text variant="label">{label}</Text>
-        {hint ? <Text variant="caption">{hint}</Text> : null}
-      </View>
-      <View style={[styles.inputBox, error ? styles.inputBoxError : null]}>
-        <TextInput
-          ref={ref}
-          autoCapitalize="none"
-          autoCorrect={false}
-          placeholderTextColor={Colors.textFaint}
-          style={styles.input}
-          aria-invalid={!!error}
-          {...input}
-        />
-        {trailing}
-      </View>
-      {error ? (
-        <Text variant="caption" color={Colors.miss}>
-          {error}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: Colors.background },
   segment: {
@@ -256,19 +268,6 @@ const styles = StyleSheet.create({
   banner: { borderRadius: Radius.md, borderWidth: 1, padding: Spacing.md },
   noticeBanner: { borderColor: Colors.primary, backgroundColor: Colors.surface },
   errorBanner: { borderColor: Colors.miss, backgroundColor: Colors.missSoft },
-  field: { gap: Spacing.xs },
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  inputBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 48,
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  inputBoxError: { borderColor: Colors.miss },
-  input: { flex: 1, alignSelf: 'stretch', color: Colors.text, fontSize: 16, paddingHorizontal: Spacing.md },
   trailing: { paddingHorizontal: Spacing.md, alignSelf: 'stretch', justifyContent: 'center' },
   switch: { alignSelf: 'center', paddingVertical: Spacing.sm },
 });

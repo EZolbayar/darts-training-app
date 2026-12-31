@@ -32,11 +32,14 @@ export function CheckoutScorer({
   exercise,
   finish,
   visits,
+  locked = false,
   onChange,
 }: {
   exercise: CheckoutExercise;
   finish: number;
   visits: number[];
+  /** The total is fixed (a challenge): no picker. */
+  locked?: boolean;
   onChange: (details: Details) => void;
 }) {
   const { config } = exercise;
@@ -88,7 +91,7 @@ export function CheckoutScorer({
 
   return (
     <View style={styles.container}>
-      {visits.length === 0 ? <FinishPicker exercise={exercise} value={finish} onChange={setFinish} /> : null}
+      {visits.length === 0 && !locked ? <FinishPicker exercise={exercise} value={finish} onChange={setFinish} /> : null}
 
       <Card style={styles.targetCard}>
         <Row style={styles.spaceBetween}>
@@ -217,14 +220,17 @@ function ProgressGrid({ progress }: { progress: CheckoutProgress }) {
 }
 
 /** The last total of the run, picked before the first visit; bogey numbers are stepped over. */
-function FinishPicker({
+export function FinishPicker({
   exercise,
   value,
   onChange,
+  footnote = true,
 }: {
   exercise: CheckoutExercise;
   value: number;
   onChange: (value: number) => void;
+  /** Says the total is fixed once the run starts. */
+  footnote?: boolean;
 }) {
   const { start, finish: bounds } = exercise.config;
   const step = (from: number, by: number) => {
@@ -263,9 +269,11 @@ function FinishPicker({
           </Pressable>
         ))}
       </View>
-      <Text variant="caption" color={Colors.textFaint}>
-        Эхний оролдлогын дараа өөрчлөхгүй.
-      </Text>
+      {footnote ? (
+        <Text variant="caption" color={Colors.textFaint}>
+          Эхний оролдлогын дараа өөрчлөхгүй.
+        </Text>
+      ) : null}
     </Card>
   );
 }

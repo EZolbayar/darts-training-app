@@ -17,7 +17,15 @@ interface AuthContextValue {
   state: AuthState;
   /** Why the app signed out on its own (the server refused the token); cleared on the next sign-in. */
   notice: string | null;
-  signIn(mode: 'login' | 'register', email: string, password: string, name?: string): Promise<void>;
+  /** `login` is the email (register) or the email or username (login). */
+  signIn(
+    mode: 'login' | 'register',
+    login: string,
+    password: string,
+    profile?: { username: string; name?: string },
+  ): Promise<void>;
+  /** The account changed on the server (profile edit): keep the saved copy in step. */
+  setUser(user: User): Promise<void>;
   signOut(): Promise<void>;
   /** The server answered 401 to this token (expired, or the account is gone): sign out and say so. */
   expire(): Promise<void>;
@@ -70,11 +78,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function signIn(mode: 'login' | 'register', email: string, password: string, name?: string) {
-    const res = mode === 'login' ? await api.login(email, password) : await api.register(email, password, name);
+  async function signIn(
+    mode: 'login' | 'register',
+    login: string,
+    password: string,
+    profile?: { username: string; name?: string },
+  ) {
+    const res =
+      mode === 'login'
+        ? await api.login(login, password)
+        : await api.register(login, profile?.username ?? '', password, profile?.name);
     await save(res.accessToken, res.user);
     setNotice(null);
     apply({ status: 'signedIn', token: res.accessToken, user: res.user });
+  }
+
+  async function setUser(user: User) {
+    const token = tokenRef.current;
+    if (!token) return;
+    await save(token, user);
+    apply({ status: 'signedIn', token, user });
   }
 
   async function signOut() {
@@ -90,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     apply(signedOut);
   }
 
-  return <AuthContext value={{ state, notice, signIn, signOut, expire }}>{children}</AuthContext>;
+  return <AuthContext value={{ state, notice, signIn, setUser, signOut, expire }}>{children}</AuthContext>;
 }
 
 export function useAuth() {

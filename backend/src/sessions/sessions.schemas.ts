@@ -5,7 +5,7 @@ const exerciseId = z.string().trim().min(1).max(64);
 const durationSec = z.int().min(0).max(6 * 3600).optional();
 const throws = z.array(z.object({ target: z.int().min(1).max(25), hit: z.boolean() })).max(5000);
 
-const resultSchema = z.discriminatedUnion('kind', [
+export const resultSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('routine'),
     exerciseId,

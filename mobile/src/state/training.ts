@@ -1,7 +1,13 @@
 import { randomUUID } from 'expo-crypto';
 
 import { Keys, readJson, removeKey, writeJson } from '@/lib/storage';
-import type { CheckoutExercise, ResultInput, SetupDoublesExercise, VisitSequenceExercise } from '@/lib/types';
+import type {
+  ChallengeSettings,
+  CheckoutExercise,
+  ResultInput,
+  SetupDoublesExercise,
+  VisitSequenceExercise,
+} from '@/lib/types';
 
 /** A training in progress, saved after every dart so closing the app loses nothing. */
 export interface ActiveTraining {
@@ -14,10 +20,17 @@ export interface ActiveTraining {
   results: Record<string, ResultInput>;
   /** Seconds spent on each exercise so far. */
   durations: Record<string, number>;
+  /** Played for a challenge: its settings are fixed and the result goes to it when finished. */
+  challenge?: { id: string; settings: ChallengeSettings; opponent: string };
 }
 
-export function newTraining(programId: string, exerciseIds: string[]): ActiveTraining {
+export function newTraining(
+  programId: string,
+  exerciseIds: string[],
+  challenge?: ActiveTraining['challenge'],
+): ActiveTraining {
   return {
+    ...(challenge ? { challenge } : {}),
     clientId: randomUUID(),
     programId,
     exerciseIds,

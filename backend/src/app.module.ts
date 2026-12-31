@@ -9,6 +9,7 @@ import { HealthController } from './health/health.controller.js';
 import { ProgramModule } from './program/program.module.js';
 import { RateLimitModule } from './rate-limit.module.js';
 import { SessionsModule } from './sessions/sessions.module.js';
+import { SocialModule } from './social/social.module.js';
 import { StatsModule } from './stats/stats.module.js';
 
 @Module({
@@ -36,6 +37,7 @@ import { StatsModule } from './stats/stats.module.js';
     ProgramModule,
     SessionsModule,
     StatsModule,
+    SocialModule,
   ],
   controllers: [HealthController],
 })
